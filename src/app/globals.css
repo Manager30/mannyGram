@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: 220 20% 7%;
+  --color-foreground: 210 20% 95%;
+  --color-card: 220 18% 10%;
+  --color-card-foreground: 210 20% 95%;
+  --color-popover: 220 18% 10%;
+  --color-popover-foreground: 210 20% 95%;
+  --color-primary: 350 80% 60%;
+  --color-primary-foreground: 0 0% 100%;
+  --color-secondary: 220 16% 16%;
+  --color-secondary-foreground: 210 20% 85%;
+  --color-muted: 220 14% 14%;
+  --color-muted-foreground: 215 15% 55%;
+  --color-accent: 350 80% 60%;
+  --color-accent-foreground: 0 0% 100%;
+  --color-destructive: 0 72% 51%;
+  --color-destructive-foreground: 0 0% 100%;
+  --color-border: 220 14% 18%;
+  --color-input: 220 14% 18%;
+  --color-ring: 350 80% 60%;
+  --radius: 0.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: hsl(220 20% 7%);
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(220 14% 18%);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(215 15% 55%);
+}
+
+/* Hide scrollbar */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Glass effect */
+.glass {
+  background: hsl(220 18% 10% / 0.6);
+  backdrop-filter: blur(24px);
+  border: 1px solid hsl(220 14% 18% / 0.5);
+}
+
+/* Gradient text */
+.gradient-text {
+  background: linear-gradient(135deg, hsl(350 80% 60%), hsl(20 90% 55%));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Story ring */
+.story-ring {
+  background: linear-gradient(135deg, hsl(350 80% 60%), hsl(280 70% 55%), hsl(20 90% 55%));
+  padding: 2.5px;
+  border-radius: 50%;
+}
+
+/* Glow effect */
+.glow {
+  box-shadow: 0 0 30px -5px hsl(350 80% 60% / 0.3);
+}
+
+/* Card shadow */
+.card-shadow {
+  box-shadow: 0 4px 24px -4px hsl(0 0% 0% / 0.4);
+}
