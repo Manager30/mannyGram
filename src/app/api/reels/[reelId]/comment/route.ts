@@ -1,39 +1,51 @@
-import { NextResponse } from 'next/router'
+import { NextResponse } from 'next/server'  
 import connectDB from '@/lib/mongodb'
 import Reel from '@/lib/models/Reel'
 import { getAuthUser } from '@/lib/auth'
 
 export async function POST(
   request: Request,
-  { params }: { params: { reelId: string } }
+  { params }: { params: Promise<{ reelId: string }> }
 ) {
   try {
+    const { reelId } = await params
     const userId = await getAuthUser()
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { text } = await request.json()
+    const { content } = await request.json()
+    
+    if (!content?.trim()) {
+      return NextResponse.json({ error: 'Comment cannot be empty' }, { status: 400 })
+    }
 
     await connectDB()
 
-    const reel = await Reel.findById(params.reelId)
+    const reel = await Reel.findById(reelId)
+    
     if (!reel) {
       return NextResponse.json({ error: 'Reel not found' }, { status: 404 })
     }
 
-    reel.comments.push({
+    const comment = {
       user: userId,
-      text,
+      content: content.trim(),
       createdAt: new Date()
-    })
+    }
 
+    reel.comments = reel.comments || []
+    reel.comments.push(comment)
     await reel.save()
 
-    return NextResponse.json({ success: true })
+    return NextResponse.json({
+      success: true,
+      comment,
+      commentsCount: reel.comments.length
+    })
   } catch (error) {
-    console.error('Comment error:', error)
+    console.error('Add reel comment error:', error)
     return NextResponse.json({ error: 'Failed to add comment' }, { status: 500 })
   }
 }

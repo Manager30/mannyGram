@@ -1,115 +1,114 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { Upload, X, Loader2 } from 'lucide-react'
-import Image from 'next/image'
+import { Upload, X } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 
 interface ImageUploadProps {
-  onUpload: (url: string) => void
-  currentImage?: string
-  onRemove?: () => void
+  value?: string
+  onChange: (url: string) => void
+  className?: string
 }
 
-export default function ImageUpload({ onUpload, currentImage, onRemove }: ImageUploadProps) {
-  const [uploading, setUploading] = useState(false)
-  const [preview, setPreview] = useState<string | null>(currentImage || null)
+export default function ImageUpload({ value, onChange, className = '' }: ImageUploadProps) {
+  const [preview, setPreview] = useState<string>(value || '')
+  const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file')
-      return
-    }
-
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      alert('Image must be less than 5MB')
-      return
-    }
-
-    // Show preview
+    // Create preview
     const reader = new FileReader()
     reader.onloadend = () => {
-      setPreview(reader.result as string)
+      const result = reader.result as string
+      setPreview(result)
+      onChange(result)
     }
     reader.readAsDataURL(file)
-
-    // Upload to server
-    setUploading(true)
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData
-      })
-
-      const data = await res.json()
-
-      if (data.success) {
-        onUpload(data.url)
-      } else {
-        throw new Error(data.error || 'Upload failed')
-      }
-    } catch (error) {
-      console.error('Upload error:', error)
-      alert('Failed to upload image')
-      setPreview(null)
-    } finally {
-      setUploading(false)
-    }
   }
 
   const handleRemove = () => {
-    setPreview(null)
+    setPreview('')
+    onChange('')
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
-    if (onRemove) onRemove()
+  }
+
+  const handleUrlInput = () => {
+    const url = prompt('Enter image URL:')
+    if (url) {
+      setPreview(url)
+      onChange(url)
+    }
   }
 
   return (
-    <div className="relative">
-      {preview ? (
-        <div className="relative rounded-lg overflow-hidden">
-          <img 
-            src={preview} 
-            alt="Upload preview" 
-            className="w-full max-h-96 object-cover"
-          />
-          {!uploading && (
+    <div className={`relative ${className}`}>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+        id="image-upload"
+      />
+
+      <AnimatePresence>
+        {preview ? (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="relative w-full aspect-square rounded-2xl overflow-hidden border border-white/10"
+          >
+            <img
+              src={preview}
+              alt="Preview"
+              className="w-full h-full object-cover"
+            />
             <button
-              type="button"
               onClick={handleRemove}
-              className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-black/70 rounded-full text-white transition"
+              className="absolute top-2 right-2 p-2 bg-black/60 backdrop-blur-sm rounded-full hover:bg-black/80 transition"
             >
-              <X size={20} />
+              <X size={16} className="text-white" />
             </button>
-          )}
-          {uploading && (
-            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-              <Loader2 className="animate-spin text-white" size={40} />
+          </motion.div>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="w-full aspect-square rounded-2xl border-2 border-dashed border-white/20 hover:border-purple-500/50 transition-colors flex flex-col items-center justify-center gap-3 cursor-pointer bg-white/5 hover:bg-white/10"
+          >
+            <Upload size={40} className="text-gray-500" />
+            <div className="text-center px-4">
+              <p className="text-sm font-semibold text-gray-300 mb-1">
+                Click to upload image
+              </p>
+              <p className="text-xs text-gray-500">
+                or{' '}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleUrlInput()
+                  }}
+                  className="text-purple-400 hover:text-purple-300"
+                >
+                  paste URL
+                </button>
+              </p>
             </div>
-          )}
-        </div>
-      ) : (
-        <label className="border-2 border-dashed border-gray-300 rounded-lg p-8 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 transition">
-          <Upload size={40} className="text-gray-400 mb-2" />
-          <p className="text-sm text-gray-600 mb-1">Click to upload image</p>
-          <p className="text-xs text-gray-400">PNG, JPG, GIF up to 5MB</p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </label>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {!preview && (
+        <label
+          htmlFor="image-upload"
+          className="absolute inset-0 cursor-pointer"
+        />
       )}
     </div>
   )
