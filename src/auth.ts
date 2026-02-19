@@ -5,4 +5,5 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
   session: { strategy: 'jwt' },
   secret: process.env.NEXTAUTH_SECRET,
+  
 })
