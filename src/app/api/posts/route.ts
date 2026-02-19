@@ -1,127 +1,54 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/db/prisma'
+﻿import { NextResponse } from 'next/server'
+import connectDB from '@/lib/mongodb'
+import Post from '@/lib/models/Post'
+import { getAuthUser } from '@/lib/auth'
 
-// GET /api/posts - Fetch posts
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url)
-    const cursor = searchParams.get('cursor')
-    const limit = parseInt(searchParams.get('limit') || '10')
-    const userId = searchParams.get('userId')
+    await connectDB()
 
-    const posts = await prisma.post.findMany({
-      take: limit,
-      ...(cursor && {
-        skip: 1,
-        cursor: {
-          id: cursor,
-        },
-      }),
-      ...(userId && {
-        where: {
-          authorId: userId,
-        },
-      }),
-      include: {
-        author: {
-          select: {
-            id: true,
-            username: true,
-            name: true,
-            image: true,
-            verified: true,
-          },
-        },
-        media: true,
-        likes: {
-          select: {
-            userId: true,
-          },
-        },
-        comments: {
-          select: {
-            id: true,
-          },
-        },
-        _count: {
-          select: {
-            likes: true,
-            comments: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
+    const posts = await Post.find()
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .populate('author', 'name username avatar isVerified')
 
-    const nextCursor = posts.length === limit ? posts[posts.length - 1].id : null
-
-    return NextResponse.json({
-      posts,
-      nextCursor,
-    })
+    return NextResponse.json({ posts })
   } catch (error) {
-    console.error('Error fetching posts:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch posts' },
-      { status: 500 }
-    )
+    console.error('Get posts error:', error)
+    return NextResponse.json({ error: 'Failed to get posts' }, { status: 500 })
   }
 }
 
-// POST /api/posts - Create a new post
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const { content, authorId, mediaUrls } = body
+    const userId = await getAuthUser()
 
-    if (!content || !authorId) {
-      return NextResponse.json(
-        { error: 'Content and authorId are required' },
-        { status: 400 }
-      )
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const post = await prisma.post.create({
-      data: {
-        content,
-        authorId,
-        ...(mediaUrls && mediaUrls.length > 0 && {
-          media: {
-            create: mediaUrls.map((url: string) => ({
-              url,
-              type: url.includes('video') ? 'VIDEO' : 'IMAGE',
-            })),
-          },
-        }),
-      },
-      include: {
-        author: {
-          select: {
-            id: true,
-            username: true,
-            name: true,
-            image: true,
-            verified: true,
-          },
-        },
-        media: true,
-        _count: {
-          select: {
-            likes: true,
-            comments: true,
-          },
-        },
-      },
+    const { content, image } = await request.json()
+
+    if (!content || !content.trim()) {
+      return NextResponse.json({ error: 'Content is required' }, { status: 400 })
+    }
+
+    await connectDB()
+
+    const post = await Post.create({
+      content: content.trim(),
+      image,
+      author: userId,
+      likes: [],
+      comments: [],
     })
 
-    return NextResponse.json(post, { status: 201 })
+    const populatedPost = await Post.findById(post._id)
+      .populate('author', 'name username avatar isVerified')
+
+    return NextResponse.json({ post: populatedPost })
   } catch (error) {
-    console.error('Error creating post:', error)
-    return NextResponse.json(
-      { error: 'Failed to create post' },
-      { status: 500 }
-    )
+    console.error('Create post error:', error)
+    return NextResponse.json({ error: 'Failed to create post' }, { status: 500 })
   }
 }

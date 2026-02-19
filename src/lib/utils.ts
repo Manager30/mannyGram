@@ -1,4 +1,4 @@
-/**
+﻿/**
  * MANNYGRAM CORE UTILITIES & CONFIGURATION
  * ----------------------------------------
  * Includes: Pusher Server, Prisma Singleton, UI Helpers, 
@@ -7,7 +7,6 @@
 
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { PrismaClient } from '@prisma/client';
 // import Pusher from 'pusher' // Uncomment for production
 
 // --- 1. REAL-TIME ENGINE (PUSHER) ---
@@ -24,7 +23,7 @@ export const pusherServer = new Pusher({
 
 // Mock engine for development
 export const pusherServer = {
-  trigger: async () => console.log('⚡ MannyGram: Pusher not configured yet'),
+  trigger: async () => console.log('âš¡ MannyGram: Pusher not configured yet'),
 }
 
 // --- 2. DATABASE ENGINE (PRISMA SINGLETON) ---

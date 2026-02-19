@@ -19,3 +19,10 @@ export async function hashPassword(password: string): Promise<string> {
 export async function comparePassword(password: string, hashedPassword: string): Promise<boolean> {
   return bcrypt.compare(password, hashedPassword)
 }
+
+// JWT token generation
+export function generateToken(userId: string): string {
+  const secret = process.env.JWT_SECRET || 'fallback-secret-key'
+  const token = jwt.sign({ userId }, secret, { expiresIn: '30d' })
+  return token
+}
