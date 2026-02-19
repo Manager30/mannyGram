@@ -1,4 +1,6 @@
-﻿import { NextResponse } from 'next/server'
+﻿export const dynamic = 'force-dynamic'
+
+import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import connectDB from '@/lib/mongodb'
 import Message from '@/lib/models/Message'
