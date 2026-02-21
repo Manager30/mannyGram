@@ -19,6 +19,7 @@ export async function GET() {
     if (!currentUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
+    
 
     const stories = await Story.find({
       userId: currentUser._id,
