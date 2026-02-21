@@ -22,13 +22,24 @@ interface AuthContextType {
   loginWithGoogle: () => Promise<void>
 }
 
-const AuthContext = createContext<AuthContextType>({} as AuthContextType)
+const defaultAuthContext: AuthContextType = {
+  user: null,
+  loading: true,
+  login: async () => { throw new Error('AuthProvider not loaded') },
+  signup: async () => { throw new Error('AuthProvider not loaded') },
+  logout: async () => { throw new Error('AuthProvider not loaded') },
+  loginWithGoogle: async () => { throw new Error('AuthProvider not loaded') },
+}
+
+const AuthContext = createContext<AuthContextType>(defaultAuthContext)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const router = useRouter()
-  const { data: session, status } = useSession()
+  const sessionHook = useSession()
+  const session = sessionHook?.data
+  const status = (sessionHook as any)?.status
 
   useEffect(() => {
     if (status === 'loading') {
@@ -117,4 +128,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-export const useAuth = () => useContext(AuthContext)
+export const useAuth = () => {
+  const context = useContext(AuthContext)
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider')
+  }
+  return context
+}

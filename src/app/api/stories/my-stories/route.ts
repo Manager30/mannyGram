@@ -2,22 +2,34 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import connectDB from '@/lib/mongodb'
 import Story from '@/lib/models/Story'
+import User from '@/lib/models/User'
+
+export const dynamic = 'force-dynamic'
 
 export async function GET() {
   try {
     const session = await auth()
-    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    
-    const userId = (session.user as any).id || (session.user as any)._id
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     await connectDB()
-    
+
+    const currentUser = await User.findOne({ email: session.user.email }).select('_id').lean()
+    if (!currentUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    }
+
     const stories = await Story.find({
-      author: userId,
-      expiresAt: { $gt: new Date() }
-    }).sort('-createdAt').populate('author', 'name username avatar').limit(20)
-    
-    return NextResponse.json({ stories })
+      userId: currentUser._id,
+      isActive: true,
+      expiresAt: { $gt: new Date() },
+      deletedAt: null
+    }).sort({ createdAt: -1 }).lean()
+
+    return NextResponse.json({ success: true, stories })
   } catch (error: any) {
-    return NextResponse.json({ error: 'Failed to fetch' }, { status: 500 })
+    console.error('❌ Error fetching my stories:', error)
+    return NextResponse.json({ error: 'Failed to fetch my stories', details: error.message }, { status: 500 })
   }
 }

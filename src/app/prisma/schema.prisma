@@ -22,6 +22,7 @@ model User {
   posts         Post[]
   likes         Like[]
   comments      Comment[]
+  stories       Story[]          @relation("UserStories")
   
   // Messaging
   sentMessages     Message[]      @relation("SentMessages")
@@ -98,4 +99,28 @@ model Message {
   
   receiverId     String       @db.ObjectId
   receiver       User         @relation("ReceivedMessages", fields: [receiverId], references: [id])
+}
+
+// --- STORIES (24-hour expiration like Instagram) ---
+model Story {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  content     String   // Base64 image data or URL
+  textOverlay String?  // Text on story
+  textColor   String   @default("#FFFFFF")
+  textSize    Int      @default(32)
+  textX       Int      @default(50) // Percentage position
+  textY       Int      @default(50) // Percentage position
+  textAlignment String  @default("center")
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime // Expires after 24 hours
+  
+  userId      String   @db.ObjectId
+  user        User     @relation("UserStories", fields: [userId], references: [id], onDelete: Cascade)
+  
+  views       String[] @db.ObjectId // Array of user IDs who viewed
+  likes       Int      @default(0)
+  viewers     Int      @default(0)
+  
+  @@index([userId])
+  @@index([expiresAt])
 }

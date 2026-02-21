@@ -13,7 +13,6 @@ interface Account {
 export function AccountSwitcher({ currentUser, onSwitch }: { currentUser: any; onSwitch: () => void }) {
   const router = useRouter()
   const [accounts] = useState<Account[]>([
-    // Load from localStorage or API
   ])
 
   const addAccount = () => {
@@ -24,7 +23,6 @@ export function AccountSwitcher({ currentUser, onSwitch }: { currentUser: any; o
     <div className="p-4">
       <p className="text-sm text-gray-500 mb-3">Switch account</p>
       
-      {/* Current account */}
       <div className="flex items-center justify-between p-3 rounded-lg bg-white/5 mb-2">
         <div className="flex items-center gap-3">
           <img src={currentUser?.avatar} className="w-10 h-10 rounded-full" alt="" />
@@ -36,7 +34,6 @@ export function AccountSwitcher({ currentUser, onSwitch }: { currentUser: any; o
         <Check size={20} className="text-purple-500" />
       </div>
 
-      {/* Other accounts */}
       {accounts.map(acc => (
         <button
           key={acc.id}

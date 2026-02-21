@@ -1,4 +1,6 @@
+import './globals.css'
 import { Metadata } from 'next'
+import { Providers } from '@/components/providers/Providers'
 
 export const metadata: Metadata = {
   title: {
@@ -7,10 +9,12 @@ export const metadata: Metadata = {
   },
 }
 
-export default function MainLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  return children
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  )
 }

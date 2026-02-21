@@ -12,7 +12,8 @@ interface CreatePostModalProps {
 }
 
 export default function CreatePostModal({ isOpen, onClose, onPostCreated }: CreatePostModalProps) {
-  const { data: session } = useSession()
+  const sessionHook = useSession()
+  const session = sessionHook?.data
   const [content, setContent] = useState('')
   const [image, setImage] = useState('')
   const [loading, setLoading] = useState(false)
