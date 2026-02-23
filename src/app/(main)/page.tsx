@@ -11,15 +11,14 @@ import {
   UserPlus, ShieldCheck, HelpCircle, Sparkles, Film
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
+import InstagramStories from '@/components/InstagramStories'
 
 export default function HomePage() {
   const { user, loading, logout } = useAuth()
   const router = useRouter()
   
   const [posts, setPosts] = useState<any[]>([])
-  const [stories, setStories] = useState<any[]>([])
   const [loadingPosts, setLoadingPosts] = useState(true)
-  const [loadingStories, setLoadingStories] = useState(true)
   const [activeTab, setActiveTab] = useState<'forYou' | 'following'>('forYou')
   const [notifications, setNotifications] = useState<{id: number, text: string}[]>([])
   const [postContent, setPostContent] = useState('')
@@ -33,50 +32,8 @@ export default function HomePage() {
   useEffect(() => {
     if (user) {
       loadPosts()
-      loadStories()
     }
   }, [user])
-
-  const loadStories = async () => {
-    try {
-      setLoadingStories(true)
-      const res = await fetch('/api/stories', { cache: 'no-store' })
-      if (res.ok) {
-        const data = await res.json()
-        const groups = data.storyGroups || []
-
-        // Transform grouped API response to the simple UI format used here
-        const transformedStories = groups.map((group: any) => {
-          const latest = group.stories?.[group.stories.length - 1]
-          const timestamp = latest?.createdAt ? getTimeAgo(new Date(latest.createdAt)) : 'now'
-          return {
-            id: group.user._id?.toString() || `user-${Math.random()}`,
-            name: group.user.username || group.user.name || 'Unknown User',
-            avatar: group.user.avatar || '/avatars/default.jpg',
-            new: !!group.hasUnviewed,
-            timestamp
-          }
-        })
-
-        setStories(transformedStories)
-      }
-    } catch (error) {
-      console.error('Error loading stories:', error)
-    } finally {
-      setLoadingStories(false)
-    }
-  }
-
-  const getTimeAgo = (date: Date): string => {
-    const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000)
-    if (seconds < 60) return 'now'
-    const minutes = Math.floor(seconds / 60)
-    if (minutes < 60) return `${minutes}m`
-    const hours = Math.floor(minutes / 60)
-    if (hours < 24) return `${hours}h`
-    const days = Math.floor(hours / 24)
-    return `${days}d`
-  }
 
   const loadPosts = async () => {
     try {
@@ -237,7 +194,7 @@ export default function HomePage() {
 
       <div className="max-w-[1300px] mx-auto flex relative z-10">
         
-        {/* ========== SIDEBAR WITH REELS ========== */}
+        {/* ========== SIDEBAR ========== */}
         <aside className="hidden md:flex w-[80px] lg:w-[275px] h-screen sticky top-0 flex-col justify-between p-4 border-r border-white/5">
           <div className="space-y-4">
             {/* Logo */}
@@ -411,50 +368,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Stories Bar */}
-          <motion.div 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-black/40 border-b border-white/5 px-4 py-4 overflow-x-auto scrollbar-hide"
-          >
-            <div className="flex gap-3">
-              {/* Your Story */}
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => router.push('/stories')}
-                className="flex-shrink-0 w-16 h-24 rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 flex flex-col items-center justify-center hover:ring-2 hover:ring-blue-400 transition relative group"
-              >
-                <Plus size={24} className="text-white mb-1" />
-                <span className="text-xs font-bold">Story</span>
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-blue-500 rounded-full border-2 border-black flex items-center justify-center">
-                  <Plus size={12} className="text-white" />
-                </div>
-              </motion.button>
-
-              {/* Real User Stories from API */}
-              {!loadingStories && stories.map((story) => (
-                <motion.button
-                  key={story.id}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => router.push(`/stories`)}
-                  className="flex-shrink-0 w-16 h-24 rounded-xl overflow-hidden relative group"
-                >
-                  <div className="w-full h-full bg-gradient-to-br from-purple-600/30 to-pink-600/30 flex items-center justify-center">
-                    <div className={`w-14 h-14 rounded-full border-2 flex items-center justify-center ${
-                      story.new ? 'border-blue-400 ring-2 ring-blue-400/50' : 'border-gray-500'
-                    }`}>
-                      <img src={story.avatar} className="w-full h-full rounded-full object-cover" alt={story.name} />
-                    </div>
-                  </div>
-                  <span className="absolute bottom-1 left-1 right-1 text-xs font-bold truncate text-center text-white drop-shadow-lg">
-                    {story.name}
-                  </span>
-                </motion.button>
-              ))}
-            </div>
-          </motion.div>
+          {/* ✅ INSTAGRAM STORIES COMPONENT - WORKING! */}
+          <InstagramStories />
 
           {/* Posts Feed - GLASSMORPHISM */}
           <div className="divide-y divide-white/5">

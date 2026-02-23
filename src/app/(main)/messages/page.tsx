@@ -2,11 +2,6 @@
 
 export const dynamic = 'force-dynamic'
 
-
-
-
-import { FileAttachment } from '@/components/FileAttachment'
-
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useSession } from 'next-auth/react'
 import { useSearchParams, useRouter } from 'next/navigation'
@@ -193,20 +188,26 @@ export default function MessagesPage() {
 
   const sendHeart = async () => {
     if (!selectedUserId) return
+    const heartEmoji = '❤️'
     const tempId = `temp_heart_${Date.now()}`
     setMessages(prev => [...prev, {
-      _id: tempId, sender: currentUserId,
-      content: 'ÃƒÆ’Ã‚Â¢Ãƒâ€šÃ‚ÂÃƒâ€šÃ‚Â¤ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¸Ãƒâ€šÃ‚Â', read: false, createdAt: new Date().toISOString()
+      _id: tempId, 
+      sender: currentUserId,
+      content: heartEmoji, 
+      read: false, 
+      createdAt: new Date().toISOString()
     }])
     setTimeout(scrollToBottom, 50)
     try {
       await fetch('/api/messages/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipient: selectedUserId, content: 'ÃƒÆ’Ã‚Â¢Ãƒâ€šÃ‚ÂÃƒâ€šÃ‚Â¤ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¸Ãƒâ€šÃ‚Â' })
+        body: JSON.stringify({ recipient: selectedUserId, content: heartEmoji })
       })
       loadConversations()
-    } catch {}
+    } catch (error) {
+      console.error('Failed to send heart:', error)
+    }
   }
 
   const handleDoubleClick = (msgId: string) => {
@@ -223,13 +224,18 @@ export default function MessagesPage() {
   return (
     <div className="h-screen flex bg-[#0a0a0a] text-white overflow-hidden">
 
+      {/* SIDEBAR - Conversations List */}
       <aside className={`w-full lg:w-[360px] border-r border-white/[0.06] flex flex-col bg-[#0d0d0d] ${selectedUserId ? 'hidden lg:flex' : 'flex'}`}>
         <div className="px-5 py-4 flex items-center justify-between border-b border-white/[0.06]">
           <div className="flex items-center gap-1">
             <span className="text-lg font-bold">{(session?.user as any)?.username || 'Messages'}</span>
             <ChevronDown size={16} className="text-gray-500" />
           </div>
-          <button onClick={() => router.push('/explore')} className="p-2 hover:bg-white/5 rounded-full transition">
+          <button 
+            onClick={() => router.push('/explore')} 
+            className="p-2 hover:bg-white/5 rounded-full transition"
+            aria-label="New message"
+          >
             <Edit size={20} />
           </button>
         </div>
@@ -249,11 +255,18 @@ export default function MessagesPage() {
 
         <div className="flex-1 overflow-y-auto">
           {loading ? (
-            <div className="flex justify-center pt-10"><Loader2 className="animate-spin text-purple-500" size={24} /></div>
+            <div className="flex justify-center pt-10">
+              <Loader2 className="animate-spin text-purple-500" size={24} />
+            </div>
           ) : filteredConversations.length === 0 ? (
             <div className="p-8 text-center">
               <p className="text-gray-600 text-sm mb-3">No conversations yet</p>
-              <button onClick={() => router.push('/explore')} className="text-purple-400 text-sm font-semibold hover:text-purple-300">Find people ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢</button>
+              <button 
+                onClick={() => router.push('/explore')} 
+                className="text-purple-400 text-sm font-semibold hover:text-purple-300"
+              >
+                Find people →
+              </button>
             </div>
           ) : (
             filteredConversations.map(conv => {
@@ -266,9 +279,15 @@ export default function MessagesPage() {
                   className={`w-full px-4 py-3 flex items-center gap-3 transition-colors text-left ${isActive ? 'bg-white/[0.05]' : 'hover:bg-white/[0.03]'}`}
                 >
                   <div className="relative shrink-0">
-                    <img src={conv.user?.avatar || '/default-avatar.png'} className="w-12 h-12 rounded-full object-cover" alt="" />
+                    <img 
+                      src={conv.user?.avatar || '/default-avatar.png'} 
+                      className="w-12 h-12 rounded-full object-cover" 
+                      alt={conv.user?.name || 'User'} 
+                    />
                     {conv.unreadCount > 0 && (
-                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-purple-500 rounded-full text-[10px] font-bold flex items-center justify-center">{conv.unreadCount}</span>
+                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-purple-500 rounded-full text-[10px] font-bold flex items-center justify-center">
+                        {conv.unreadCount}
+                      </span>
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -291,18 +310,31 @@ export default function MessagesPage() {
         </div>
       </aside>
 
+      {/* MAIN - Message Thread */}
       <main className={`flex-1 flex flex-col relative ${!selectedUserId ? 'hidden lg:flex' : 'flex'}`}>
         {selectedUser ? (
           <>
             <HeartBurst show={showHeart} />
 
+            {/* Header */}
             <header className="h-16 px-5 flex items-center justify-between border-b border-white/[0.06] bg-[#0d0d0d]/80 backdrop-blur-xl shrink-0">
               <div className="flex items-center gap-3">
-                <button onClick={() => router.push('/messages')} className="lg:hidden p-1 text-gray-400 hover:text-white">
+                <button 
+                  onClick={() => router.push('/messages')} 
+                  className="lg:hidden p-1 text-gray-400 hover:text-white"
+                  aria-label="Back"
+                >
                   <ArrowLeft size={22} />
                 </button>
-                <button onClick={() => router.push(`/profile/${selectedUser._id}`)} className="flex items-center gap-3 hover:opacity-70 transition">
-                  <img src={selectedUser.avatar || '/default-avatar.png'} className="w-9 h-9 rounded-full object-cover" alt="" />
+                <button 
+                  onClick={() => router.push(`/profile/${selectedUser._id}`)} 
+                  className="flex items-center gap-3 hover:opacity-70 transition"
+                >
+                  <img 
+                    src={selectedUser.avatar || '/default-avatar.png'} 
+                    className="w-9 h-9 rounded-full object-cover" 
+                    alt={selectedUser.name} 
+                  />
                   <div className="text-left">
                     <p className="font-semibold text-sm leading-tight">{selectedUser.name}</p>
                     <p className="text-[11px] text-gray-500">@{selectedUser.username}</p>
@@ -310,22 +342,40 @@ export default function MessagesPage() {
                 </button>
               </div>
               <div className="flex items-center gap-1">
-                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white"><Phone size={19} /></button>
-                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white"><Video size={20} /></button>
-                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white"><Info size={20} /></button>
+                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Call">
+                  <Phone size={19} />
+                </button>
+                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Video call">
+                  <Video size={20} />
+                </button>
+                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Info">
+                  <Info size={20} />
+                </button>
               </div>
             </header>
 
+            {/* Messages */}
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-1 scroll-smooth">
               <div className="flex flex-col items-center py-8 gap-2">
-                <img src={selectedUser.avatar} className="w-20 h-20 rounded-full object-cover border-2 border-white/10" alt="" />
+                <img 
+                  src={selectedUser.avatar || '/default-avatar.png'} 
+                  className="w-20 h-20 rounded-full object-cover border-2 border-white/10" 
+                  alt={selectedUser.name} 
+                />
                 <p className="font-bold text-lg">{selectedUser.name}</p>
-                <p className="text-sm text-gray-500">@{selectedUser.username} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Mannygram</p>
-                <button onClick={() => router.push(`/profile/${selectedUser._id}`)} className="mt-1 px-4 py-1.5 bg-white/[0.06] hover:bg-white/10 rounded-lg text-sm font-semibold transition">View profile</button>
+                <p className="text-sm text-gray-500">@{selectedUser.username} · Mannygram</p>
+                <button 
+                  onClick={() => router.push(`/profile/${selectedUser._id}`)} 
+                  className="mt-1 px-4 py-1.5 bg-white/[0.06] hover:bg-white/10 rounded-lg text-sm font-semibold transition"
+                >
+                  View profile
+                </button>
               </div>
 
               {messages.length === 0 && (
-                <p className="text-center text-gray-600 text-sm py-4">No messages yet. Say hi! ÃƒÆ’Ã‚Â°Ãƒâ€¦Ã‚Â¸ÃƒÂ¢Ã¢â€šÂ¬Ã‹Å“ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¹</p>
+                <p className="text-center text-gray-600 text-sm py-4">
+                  No messages yet. Say hi! 👋
+                </p>
               )}
 
               {messages.map((msg: any, idx: number) => {
@@ -346,7 +396,11 @@ export default function MessagesPage() {
                     className={`flex ${isMe ? 'justify-end' : 'justify-start'} ${isFirst ? 'mt-4' : 'mt-0.5'}`}
                   >
                     {!isMe && isFirst && (
-                      <img src={selectedUser.avatar} className="w-6 h-6 rounded-full object-cover self-end mr-2 mb-0.5 shrink-0" alt="" />
+                      <img 
+                        src={selectedUser.avatar || '/default-avatar.png'} 
+                        className="w-6 h-6 rounded-full object-cover self-end mr-2 mb-0.5 shrink-0" 
+                        alt="" 
+                      />
                     )}
                     {!isMe && !isFirst && <div className="w-8 shrink-0" />}
 
@@ -362,7 +416,11 @@ export default function MessagesPage() {
                         {msg.content}
                       </div>
                       {isLiked && (
-                        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -bottom-2 right-0">
+                        <motion.div 
+                          initial={{ scale: 0 }} 
+                          animate={{ scale: 1 }} 
+                          className="absolute -bottom-2 right-0"
+                        >
                           <Heart size={14} fill="red" className="text-red-500" />
                         </motion.div>
                       )}
@@ -383,15 +441,30 @@ export default function MessagesPage() {
               })}
             </div>
 
+            {/* Message Input */}
             <div className="px-4 py-3 border-t border-white/[0.06] bg-[#0d0d0d] shrink-0">
-              <form onSubmit={sendMessage} className="flex items-center gap-3 bg-white/[0.06] border border-white/[0.08] rounded-full px-4 py-2.5 focus-within:border-purple-500/30 transition-colors">
-                <button type="button" className="text-gray-500 hover:text-white transition shrink-0"><Smile size={22} /></button>
+              <form 
+                onSubmit={sendMessage} 
+                className="flex items-center gap-3 bg-white/[0.06] border border-white/[0.08] rounded-full px-4 py-2.5 focus-within:border-purple-500/30 transition-colors"
+              >
+                <button 
+                  type="button" 
+                  className="text-gray-500 hover:text-white transition shrink-0"
+                  aria-label="Add emoji"
+                >
+                  <Smile size={22} />
+                </button>
                 <input
                   ref={inputRef}
                   type="text"
                   value={newMessage}
                   onChange={e => setNewMessage(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(e as any) }}}
+                  onKeyDown={e => { 
+                    if (e.key === 'Enter' && !e.shiftKey) { 
+                      e.preventDefault()
+                      sendMessage(e as any) 
+                    }
+                  }}
                   placeholder="Message..."
                   className="flex-1 bg-transparent outline-none text-[14.5px] placeholder:text-gray-600"
                 />
@@ -409,9 +482,27 @@ export default function MessagesPage() {
                       {sending ? <Loader2 size={16} className="animate-spin" /> : 'Send'}
                     </motion.button>
                   ) : (
-                    <motion.div key="icons" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 shrink-0">
-                      <button type="button" className="text-gray-500 hover:text-white transition"><ImageIcon size={20} /></button>
-                      <button type="button" onClick={sendHeart} className="text-gray-500 hover:text-red-400 transition"><Heart size={20} /></button>
+                    <motion.div 
+                      key="icons" 
+                      initial={{ opacity: 0 }} 
+                      animate={{ opacity: 1 }} 
+                      className="flex items-center gap-2 shrink-0"
+                    >
+                      <button 
+                        type="button" 
+                        className="text-gray-500 hover:text-white transition"
+                        aria-label="Add image"
+                      >
+                        <ImageIcon size={20} />
+                      </button>
+                      <button 
+                        type="button" 
+                        onClick={sendHeart} 
+                        className="text-gray-500 hover:text-red-400 transition"
+                        aria-label="Send heart"
+                      >
+                        <Heart size={20} />
+                      </button>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -424,13 +515,18 @@ export default function MessagesPage() {
               <Send size={36} className="text-purple-400 -rotate-12 translate-x-0.5" />
             </div>
             <h2 className="text-2xl font-bold mb-2">Your Messages</h2>
-            <p className="text-gray-500 text-sm max-w-xs mb-6">Send private messages to friends and followers</p>
-            <button onClick={() => router.push('/explore')} className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2.5 rounded-full font-semibold transition text-sm">Find People</button>
+            <p className="text-gray-500 text-sm max-w-xs mb-6">
+              Send private messages to friends and followers
+            </p>
+            <button 
+              onClick={() => router.push('/explore')} 
+              className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-2.5 rounded-full font-semibold transition text-sm"
+            >
+              Find People
+            </button>
           </div>
         )}
       </main>
     </div>
   )
 }
-
-
