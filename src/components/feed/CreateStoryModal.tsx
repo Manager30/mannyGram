@@ -22,7 +22,6 @@ export default function CreateStoryModal({ isOpen, onClose, onSuccess }: CreateS
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      // Validate file type
       if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
         setError('Please upload an image or video file')
         return
