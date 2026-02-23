@@ -46,11 +46,14 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
   const [showReplyInput, setShowReplyInput] = useState(false)
   const [replyText, setReplyText] = useState('')
   const [isLiked, setIsLiked] = useState(false)
+  const [likeCount, setLikeCount] = useState(0)
+  const [viewCount, setViewCount] = useState(0)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const progressTimerRef = useRef<NodeJS.Timeout | null>(null)
   const touchStartXRef = useRef<number>(0)
   const touchStartYRef = useRef<number>(0)
+  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   const currentGroup = storyGroups[currentGroupIndex]
   const currentStory = currentGroup?.stories[currentStoryIndex]
@@ -69,14 +72,22 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
   useEffect(() => {
     if (currentStory) {
       setIsLiked(currentStory.isLiked)
+      setLikeCount(currentStory.likeCount)
+      setViewCount(currentStory.viewCount)
     }
   }, [currentStory?._id])
 
   const markAsViewed = async (storyId: string) => {
     try {
-      await fetch(`/api/stories/${storyId}/view`, {
+      const res = await fetch(`/api/stories/${storyId}/view`, {
         method: 'POST',
       })
+      if (res.ok) {
+        const data = await res.json()
+        if (data.viewCount) {
+          setViewCount(data.viewCount)
+        }
+      }
     } catch (error) {
       console.error('Failed to mark as viewed:', error)
     }
@@ -84,7 +95,12 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
 
   // Progress timer
   useEffect(() => {
-    if (!currentStory || isPaused) return
+    if (!currentStory || isPaused) {
+      if (progressTimerRef.current) {
+        clearInterval(progressTimerRef.current)
+      }
+      return
+    }
 
     setProgress(0)
     const startTime = Date.now()
@@ -124,7 +140,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
   // Reset video when changing stories
   useEffect(() => {
     const video = videoRef.current
-    if (video) {
+    if (video && currentStory?.mediaType === 'video') {
       video.currentTime = 0
       video.muted = isMuted
       if (!isPaused) {
@@ -132,6 +148,36 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
       }
     }
   }, [currentStory?._id, isMuted])
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      switch (e.key) {
+        case 'ArrowLeft':
+          handlePrevious()
+          break
+        case 'ArrowRight':
+          handleNext()
+          break
+        case ' ':
+          e.preventDefault()
+          setIsPaused(p => !p)
+          break
+        case 'Escape':
+          onClose()
+          break
+        case 'm':
+        case 'M':
+          if (currentStory?.mediaType === 'video') {
+            setIsMuted(m => !m)
+          }
+          break
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [currentStory, currentGroupIndex, currentStoryIndex])
 
   const handleNext = useCallback(() => {
     if (currentStoryIndex < currentGroup.stories.length - 1) {
@@ -161,9 +207,18 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX
     touchStartYRef.current = e.touches[0].clientY
+
+    longPressTimerRef.current = setTimeout(() => {
+      setIsPaused(true)
+    }, 200)
   }
 
   const handleTouchEnd = (e: React.TouchEvent) => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      setIsPaused(false)
+    }
+
     const touchEndX = e.changedTouches[0].clientX
     const touchEndY = e.changedTouches[0].clientY
     const diffX = touchStartXRef.current - touchEndX
@@ -178,21 +233,44 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
     }
   }
 
+  const handleTouchCancel = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      setIsPaused(false)
+    }
+  }
+
   const handleLike = async () => {
     if (isOwnStory) return
     
+    const newIsLiked = !isLiked
+    const newLikeCount = newIsLiked ? likeCount + 1 : likeCount - 1
+    
+    setIsLiked(newIsLiked)
+    setLikeCount(newLikeCount)
+
     try {
-      await fetch(`/api/stories/${currentStory._id}/like`, {
+      const res = await fetch(`/api/stories/${currentStory._id}/like`, {
         method: 'POST',
       })
-      setIsLiked(!isLiked)
+      if (res.ok) {
+        const data = await res.json()
+        setIsLiked(data.isLiked)
+        setLikeCount(data.likeCount)
+      }
     } catch (error) {
       console.error('Failed to like story:', error)
+      setIsLiked(!newIsLiked)
+      setLikeCount(likeCount)
     }
   }
 
   const handleReply = async () => {
     if (!replyText.trim() || isOwnStory) return
+
+    const message = replyText.trim()
+    setReplyText('')
+    setShowReplyInput(false)
 
     try {
       await fetch('/api/messages/send', {
@@ -200,12 +278,10 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipientId: currentGroup.user._id,
-          content: replyText,
+          content: message,
           replyToStory: currentStory._id
         })
       })
-      setReplyText('')
-      setShowReplyInput(false)
     } catch (error) {
       console.error('Failed to send reply:', error)
     }
@@ -221,6 +297,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
       className="fixed inset-0 bg-black z-[100]"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
     >
       <button
         onClick={onClose}
@@ -248,6 +325,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
       )}
 
       <div className="relative w-full h-full max-w-[500px] mx-auto flex flex-col">
+        
         {/* Progress Bars */}
         <div className="absolute top-0 left-0 right-0 z-30 flex gap-1 p-2">
           {currentGroup.stories.map((story, index) => (
@@ -372,7 +450,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
             </motion.div>
           </AnimatePresence>
 
-          <div className="absolute inset-0 flex">
+          <div className="absolute inset-0 flex z-10">
             <div className="w-1/3 h-full cursor-pointer" onClick={handlePrevious} />
             <div className="w-1/3 h-full cursor-pointer" onClick={() => setIsPaused(!isPaused)} />
             <div className="w-1/3 h-full cursor-pointer" onClick={handleNext} />
@@ -389,7 +467,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
                   initial={{ y: 100, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: 100, opacity: 0 }}
-                  className="flex items-center gap-2 bg-black/50 backdrop-blur-md rounded-full p-2"
+                  className="flex items-center gap-2 bg-black/50 backdrop-blur-md rounded-full p-2 border border-white/20"
                 >
                   <input
                     type="text"
@@ -427,11 +505,22 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
                   <motion.button
                     whileTap={{ scale: 0.9 }}
                     onClick={handleLike}
-                    className="p-3 rounded-full bg-black/50 hover:bg-black/60 backdrop-blur-md transition-colors border border-white/20"
+                    className="p-3 rounded-full bg-black/50 hover:bg-black/60 backdrop-blur-md transition-colors border border-white/20 relative"
                   >
                     <Heart
                       className={`w-6 h-6 ${isLiked ? 'fill-red-500 text-red-500' : 'text-white'}`}
                     />
+                    {likeCount > 0 && (
+                      <motion.div
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 rounded-full flex items-center justify-center"
+                      >
+                        <span className="text-white text-[10px] font-bold">
+                          {likeCount > 99 ? '99+' : likeCount}
+                        </span>
+                      </motion.div>
+                    )}
                   </motion.button>
                   <button className="p-3 rounded-full bg-black/50 hover:bg-black/60 backdrop-blur-md transition-colors border border-white/20">
                     <Send className="w-6 h-6 text-white" />
@@ -443,7 +532,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
         )}
 
         {/* View Count for Own Stories */}
-        {isOwnStory && currentStory.viewCount > 0 && (
+        {isOwnStory && viewCount > 0 && (
           <div className="absolute bottom-6 left-4 z-30">
             <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md rounded-full px-3 py-1.5 border border-white/20">
               <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
@@ -451,7 +540,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
                 <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
               </svg>
               <span className="text-white text-xs font-semibold">
-                {currentStory.viewCount}
+                {viewCount}
               </span>
             </div>
           </div>
