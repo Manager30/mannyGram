@@ -43,34 +43,45 @@ export default function CreateStoryPage() {
     setError('')
   }
 
-  const handlePublish = async () => {
-    if (!file) return
-    setUploading(true)
-    setError('')
+const handlePublish = async () => {
+  if (!file) return
+  setUploading(true)
+  setError('')
 
-    try {
-      // In production, upload to Cloudinary here
-      // For now, using preview URL
-      const res = await fetch('/api/stories/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mediaUrl: preview,
-          mediaType: file.type.startsWith('video/') ? 'video' : 'image',
-          caption: caption.trim()
-        })
+  try {
+    // Step 1: Upload file to Cloudinary via your upload API
+    const formData = new FormData()
+    formData.append('file', file)
+
+    const uploadRes = await fetch('/api/upload', {
+      method: 'POST',
+      body: formData
+    })
+
+    const uploadData = await uploadRes.json()
+    if (!uploadRes.ok) throw new Error(uploadData.error || 'Upload failed')
+
+    // Step 2: Create story with the real Cloudinary URL
+    const res = await fetch('/api/stories/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mediaUrl: uploadData.url,        // ✅ Real Cloudinary URL
+        mediaType: file.type.startsWith('video/') ? 'video' : 'image',
+        caption: caption.trim()
       })
+    })
 
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to create story')
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error || 'Failed to create story')
 
-      router.push('/')
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong')
-    } finally {
-      setUploading(false)
-    }
+    router.push('/')
+  } catch (err: any) {
+    setError(err.message || 'Something went wrong')
+  } finally {
+    setUploading(false)
   }
+}
 
   return (
     <div className="min-h-screen bg-[#050505] text-white flex items-center justify-center p-4">
@@ -145,7 +156,7 @@ export default function CreateStoryPage() {
                   onChange={e => setCaption(e.target.value)}
                   placeholder="Add a caption..."
                   maxLength={200}
-                  className="w-full bg-white/10 border border-white/20 rounded-full px-4 py-2 text-sm outline-none placeholder:text-white/50"
+                  className="w-full bg-white/10 border border-white/20 rounded-full px-4 py-2 text-sm text-white outline-none placeholder:text-white/50"
                 />
               </div>
             </div>
