@@ -1,39 +1,32 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/auth'
 
 export async function GET() {
+  const config = {
+    cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'MISSING',
+    api_key: process.env.CLOUDINARY_API_KEY ? `${process.env.CLOUDINARY_API_KEY.slice(0, 4)}...` : 'MISSING',
+    api_secret: process.env.CLOUDINARY_API_SECRET ? 'SET' : 'MISSING',
+    node_env: process.env.NODE_ENV,
+  }
+
   try {
-    const session = await auth()
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    // Check env vars are present (don't expose secrets)
-    const config = {
-      cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'MISSING',
-      api_key: process.env.CLOUDINARY_API_KEY ? `${process.env.CLOUDINARY_API_KEY.slice(0, 4)}...` : 'MISSING',
-      api_secret: process.env.CLOUDINARY_API_SECRET ? 'SET (hidden)' : 'MISSING',
-    }
-
-    // Try a real Cloudinary ping
-    const cloudinary = (await import('@/lib/cloudinary')).default
-    const result = await cloudinary.api.ping()
-
-    return NextResponse.json({
-      success: true,
-      config,
-      cloudinary_ping: result,
-      message: 'Cloudinary is connected!'
+    const { v2 as cloudinary } = await import('cloudinary')
+    cloudinary.config({
+      cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
     })
+
+    // Try ping
+    const ping = await cloudinary.api.ping()
+    return NextResponse.json({ success: true, config, ping })
   } catch (error: any) {
     return NextResponse.json({
       success: false,
+      config,
       error: error.message,
-      config: {
-        cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'MISSING',
-        api_key: process.env.CLOUDINARY_API_KEY ? `${process.env.CLOUDINARY_API_KEY.slice(0, 4)}...` : 'MISSING',
-        api_secret: process.env.CLOUDINARY_API_SECRET ? 'SET (hidden)' : 'MISSING',
-      }
-    }, { status: 500 })
+      error_name: error.name,
+      http_code: error.http_code,
+      full_error: JSON.stringify(error)
+    }, { status: 200 }) // return 200 so we can read it
   }
 }
