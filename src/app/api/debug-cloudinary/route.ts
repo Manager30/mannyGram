@@ -8,6 +8,8 @@ export async function GET() {
     node_env: process.env.NODE_ENV,
   }
 
+  
+
   try {
     const { v2 as cloudinary } = await import('cloudinary')
     cloudinary.config({
