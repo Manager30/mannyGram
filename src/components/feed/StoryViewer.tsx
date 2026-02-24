@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, ChevronLeft, ChevronRight, Heart, Send, MoreVertical, Volume2, VolumeX, Pause, Play } from 'lucide-react'
+import { X, Heart, Send, Volume2, VolumeX, Pause, Play, Eye, ChevronLeft, ChevronRight } from 'lucide-react'
 import Image from 'next/image'
 
 interface Story {
@@ -43,32 +43,38 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
   const [progress, setProgress] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
   const [isMuted, setIsMuted] = useState(true)
-  const [showReplyInput, setShowReplyInput] = useState(false)
   const [replyText, setReplyText] = useState('')
   const [isLiked, setIsLiked] = useState(false)
   const [likeCount, setLikeCount] = useState(0)
   const [viewCount, setViewCount] = useState(0)
+  const [showLikeAnim, setShowLikeAnim] = useState(false)
+  const [sendingReply, setSendingReply] = useState(false)
+  const [replySent, setReplySent] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement>(null)
-  const progressTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const touchStartXRef = useRef<number>(0)
-  const touchStartYRef = useRef<number>(0)
-  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const startRef = useRef<number | null>(null)
+  const touchStartX = useRef(0)
+  const touchStartY = useRef(0)
+  const longPressRef = useRef<NodeJS.Timeout | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   const currentGroup = storyGroups[currentGroupIndex]
   const currentStory = currentGroup?.stories[currentStoryIndex]
   const isOwnStory = currentGroup?.user._id === currentUserId
+  const DURATION = (currentStory?.duration || 5) * 1000
 
-  const STORY_DURATION = (currentStory?.duration || 5) * 1000
-
-  // Mark story as viewed
+  // ── MARK VIEWED ──
   useEffect(() => {
     if (currentStory && !currentStory.hasViewed && !isOwnStory) {
-      markAsViewed(currentStory._id)
+      fetch(`/api/stories/${currentStory._id}/view`, { method: 'POST' })
+        .then(r => r.json())
+        .then(d => { if (d.viewCount) setViewCount(d.viewCount) })
+        .catch(() => {})
     }
-  }, [currentStory?._id, isOwnStory])
+  }, [currentStory?._id])
 
-  // Set initial like state
+  // ── SYNC LIKE / COUNT STATE ──
   useEffect(() => {
     if (currentStory) {
       setIsLiked(currentStory.isLiked)
@@ -77,116 +83,17 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
     }
   }, [currentStory?._id])
 
-  const markAsViewed = async (storyId: string) => {
-    try {
-      const res = await fetch(`/api/stories/${storyId}/view`, {
-        method: 'POST',
-      })
-      if (res.ok) {
-        const data = await res.json()
-        if (data.viewCount) {
-          setViewCount(data.viewCount)
-        }
-      }
-    } catch (error) {
-      console.error('Failed to mark as viewed:', error)
-    }
-  }
-
-  // Progress timer
-  useEffect(() => {
-    if (!currentStory || isPaused) {
-      if (progressTimerRef.current) {
-        clearInterval(progressTimerRef.current)
-      }
-      return
-    }
-
-    setProgress(0)
-    const startTime = Date.now()
-
-    const updateProgress = () => {
-      const elapsed = Date.now() - startTime
-      const newProgress = (elapsed / STORY_DURATION) * 100
-
-      if (newProgress >= 100) {
-        handleNext()
-      } else {
-        setProgress(newProgress)
-      }
-    }
-
-    progressTimerRef.current = setInterval(updateProgress, 16)
-
-    return () => {
-      if (progressTimerRef.current) {
-        clearInterval(progressTimerRef.current)
-      }
-    }
-  }, [currentGroupIndex, currentStoryIndex, isPaused, STORY_DURATION])
-
-  // Video controls
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
-
-    if (isPaused) {
-      video.pause()
-    } else {
-      video.play().catch(err => console.error('Video play error:', err))
-    }
-  }, [isPaused, currentStory?._id])
-
-  // Reset video when changing stories
-  useEffect(() => {
-    const video = videoRef.current
-    if (video && currentStory?.mediaType === 'video') {
-      video.currentTime = 0
-      video.muted = isMuted
-      if (!isPaused) {
-        video.play().catch(err => console.error('Video play error:', err))
-      }
-    }
-  }, [currentStory?._id, isMuted])
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      switch (e.key) {
-        case 'ArrowLeft':
-          handlePrevious()
-          break
-        case 'ArrowRight':
-          handleNext()
-          break
-        case ' ':
-          e.preventDefault()
-          setIsPaused(p => !p)
-          break
-        case 'Escape':
-          onClose()
-          break
-        case 'm':
-        case 'M':
-          if (currentStory?.mediaType === 'video') {
-            setIsMuted(m => !m)
-          }
-          break
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [currentStory, currentGroupIndex, currentStoryIndex])
-
+  // ── NEXT / PREV ──
   const handleNext = useCallback(() => {
     if (currentStoryIndex < currentGroup.stories.length - 1) {
-      setCurrentStoryIndex(prev => prev + 1)
+      setCurrentStoryIndex(p => p + 1)
       setProgress(0)
+      startRef.current = null
     } else if (currentGroupIndex < storyGroups.length - 1) {
-      setCurrentGroupIndex(prev => prev + 1)
+      setCurrentGroupIndex(p => p + 1)
       setCurrentStoryIndex(0)
       setProgress(0)
+      startRef.current = null
     } else {
       onClose()
     }
@@ -194,96 +101,128 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
 
   const handlePrevious = useCallback(() => {
     if (currentStoryIndex > 0) {
-      setCurrentStoryIndex(prev => prev - 1)
+      setCurrentStoryIndex(p => p - 1)
       setProgress(0)
+      startRef.current = null
     } else if (currentGroupIndex > 0) {
       const prevGroup = storyGroups[currentGroupIndex - 1]
-      setCurrentGroupIndex(prev => prev - 1)
+      setCurrentGroupIndex(p => p - 1)
       setCurrentStoryIndex(prevGroup.stories.length - 1)
       setProgress(0)
+      startRef.current = null
     }
   }, [currentGroupIndex, currentStoryIndex, storyGroups])
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartXRef.current = e.touches[0].clientX
-    touchStartYRef.current = e.touches[0].clientY
-
-    longPressTimerRef.current = setTimeout(() => {
-      setIsPaused(true)
-    }, 200)
-  }
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current)
-      setIsPaused(false)
+  // ── PROGRESS ANIMATION ──
+  useEffect(() => {
+    if (isPaused || !currentStory) {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      return
     }
-
-    const touchEndX = e.changedTouches[0].clientX
-    const touchEndY = e.changedTouches[0].clientY
-    const diffX = touchStartXRef.current - touchEndX
-    const diffY = touchStartYRef.current - touchEndY
-
-    if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 50) {
-      if (diffX > 0) {
+    startRef.current = null
+    const animate = (ts: number) => {
+      if (!startRef.current) startRef.current = ts
+      const elapsed = ts - startRef.current
+      const p = Math.min((elapsed / DURATION) * 100, 100)
+      setProgress(p)
+      if (p >= 100) {
         handleNext()
       } else {
-        handlePrevious()
+        rafRef.current = requestAnimationFrame(animate)
       }
     }
-  }
+    rafRef.current = requestAnimationFrame(animate)
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+  }, [currentStoryIndex, currentGroupIndex, isPaused, DURATION, handleNext])
 
-  const handleTouchCancel = () => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current)
-      setIsPaused(false)
+  // ── VIDEO CONTROL ──
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v) return
+    if (isPaused) v.pause()
+    else v.play().catch(() => {})
+  }, [isPaused])
+
+  useEffect(() => {
+    const v = videoRef.current
+    if (v && currentStory?.mediaType === 'video') {
+      v.currentTime = 0
+      v.muted = isMuted
+      if (!isPaused) v.play().catch(() => {})
+    }
+  }, [currentStory?._id])
+
+  // ── KEYBOARD ──
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') handlePrevious()
+      else if (e.key === 'ArrowRight') handleNext()
+      else if (e.key === ' ') { e.preventDefault(); setIsPaused(p => !p) }
+      else if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [handleNext, handlePrevious, onClose])
+
+  // ── TOUCH HANDLERS ──
+  const onTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX
+    touchStartY.current = e.touches[0].clientY
+    longPressRef.current = setTimeout(() => setIsPaused(true), 180)
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null }
+    setIsPaused(false)
+    const dx = touchStartX.current - e.changedTouches[0].clientX
+    const dy = touchStartY.current - e.changedTouches[0].clientY
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+      dx > 0 ? handleNext() : handlePrevious()
     }
   }
 
+  // ── LIKE ──
   const handleLike = async () => {
     if (isOwnStory) return
-    
-    const newIsLiked = !isLiked
-    const newLikeCount = newIsLiked ? likeCount + 1 : likeCount - 1
-    
-    setIsLiked(newIsLiked)
-    setLikeCount(newLikeCount)
-
+    const newLiked = !isLiked
+    setIsLiked(newLiked)
+    setLikeCount(c => newLiked ? c + 1 : c - 1)
+    setShowLikeAnim(true)
+    setTimeout(() => setShowLikeAnim(false), 800)
     try {
-      const res = await fetch(`/api/stories/${currentStory._id}/like`, {
-        method: 'POST',
-      })
-      if (res.ok) {
-        const data = await res.json()
-        setIsLiked(data.isLiked)
-        setLikeCount(data.likeCount)
+      const r = await fetch(`/api/stories/${currentStory._id}/like`, { method: 'POST' })
+      if (r.ok) {
+        const d = await r.json()
+        setIsLiked(d.isLiked)
+        setLikeCount(d.likeCount)
       }
-    } catch (error) {
-      console.error('Failed to like story:', error)
-      setIsLiked(!newIsLiked)
-      setLikeCount(likeCount)
+    } catch {
+      setIsLiked(!newLiked)
+      setLikeCount(c => newLiked ? c - 1 : c + 1)
     }
   }
 
+  // ── REPLY / COMMENT ──
   const handleReply = async () => {
-    if (!replyText.trim() || isOwnStory) return
-
-    const message = replyText.trim()
-    setReplyText('')
-    setShowReplyInput(false)
-
+    if (!replyText.trim() || isOwnStory || sendingReply) return
+    setSendingReply(true)
     try {
       await fetch('/api/messages/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipientId: currentGroup.user._id,
-          content: message,
-          replyToStory: currentStory._id
-        })
+          content: replyText.trim(),
+          replyToStory: currentStory._id,
+        }),
       })
-    } catch (error) {
-      console.error('Failed to send reply:', error)
+      setReplySent(true)
+      setReplyText('')
+      setTimeout(() => setReplySent(false), 2000)
+    } catch {
+      // fail silently
+    } finally {
+      setSendingReply(false)
+      setIsPaused(false)
     }
   }
 
@@ -294,130 +233,102 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black z-[100]"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchCancel}
+      className="fixed inset-0 z-[200] bg-black flex items-center justify-center"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={() => { if (longPressRef.current) clearTimeout(longPressRef.current); setIsPaused(false) }}
     >
-      <button
-        onClick={onClose}
-        className="absolute top-4 right-4 z-50 p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors backdrop-blur-sm"
-      >
-        <X className="w-6 h-6 text-white" />
-      </button>
+      {/* Ambient background glow */}
+      <div className="absolute inset-0 opacity-30 blur-[80px] saturate-150 transition-all duration-1000 pointer-events-none">
+        {currentStory.mediaType === 'image' && (
+          <img src={currentStory.mediaUrl} alt="" className="w-full h-full object-cover" />
+        )}
+      </div>
 
+      {/* Nav arrows — desktop only */}
       {(currentGroupIndex > 0 || currentStoryIndex > 0) && (
-        <button
-          onClick={handlePrevious}
-          className="absolute left-4 top-1/2 -translate-y-1/2 z-40 p-3 rounded-full bg-black/50 hover:bg-black/70 transition-colors backdrop-blur-sm hidden md:flex"
-        >
-          <ChevronLeft className="w-6 h-6 text-white" />
+        <button onClick={handlePrevious} className="absolute left-4 z-50 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white hidden md:flex items-center justify-center">
+          <ChevronLeft size={22} />
         </button>
       )}
-
       {(currentGroupIndex < storyGroups.length - 1 || currentStoryIndex < currentGroup.stories.length - 1) && (
-        <button
-          onClick={handleNext}
-          className="absolute right-4 top-1/2 -translate-y-1/2 z-40 p-3 rounded-full bg-black/50 hover:bg-black/70 transition-colors backdrop-blur-sm hidden md:flex"
-        >
-          <ChevronRight className="w-6 h-6 text-white" />
+        <button onClick={handleNext} className="absolute right-4 z-50 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white hidden md:flex items-center justify-center">
+          <ChevronRight size={22} />
         </button>
       )}
 
-      <div className="relative w-full h-full max-w-[500px] mx-auto flex flex-col">
-        
-        {/* Progress Bars */}
-        <div className="absolute top-0 left-0 right-0 z-30 flex gap-1 p-2">
-          {currentGroup.stories.map((story, index) => (
-            <div
-              key={story._id}
-              className="flex-1 h-0.5 bg-white/30 rounded-full overflow-hidden"
-            >
-              <motion.div
-                className="h-full bg-white rounded-full"
-                initial={{ width: '0%' }}
-                animate={{
-                  width: index === currentStoryIndex
-                    ? `${progress}%`
-                    : index < currentStoryIndex
-                    ? '100%'
-                    : '0%'
-                }}
-                transition={{ duration: 0.05, ease: 'linear' }}
-              />
-            </div>
-          ))}
-        </div>
+      {/* Story card */}
+      <div className="relative w-full h-full md:h-[92vh] md:max-w-[420px] md:rounded-3xl overflow-hidden bg-zinc-950 flex flex-col shadow-[0_0_80px_rgba(0,0,0,0.8)]">
 
-        {/* User Header */}
-        <div className="absolute top-4 left-0 right-0 z-30 px-4 pt-8">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full overflow-hidden border-2 border-white flex-shrink-0">
-                {currentGroup.user.avatar ? (
-                  <Image
-                    src={currentGroup.user.avatar}
-                    alt={currentGroup.user.username}
-                    width={32}
-                    height={32}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-white text-xs font-bold">
-                    {currentGroup.user.name[0]?.toUpperCase()}
-                  </div>
-                )}
+        {/* ── TOP OVERLAY ── */}
+        <div className="absolute top-0 left-0 right-0 z-40 px-3 pt-3 pb-8 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none">
+          {/* Progress bars */}
+          <div className="flex gap-1.5 mb-4 pointer-events-none">
+            {currentGroup.stories.map((s, idx) => (
+              <div key={s._id} className="flex-1 h-[3px] bg-white/20 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-white rounded-full transition-none"
+                  style={{
+                    width: idx === currentStoryIndex ? `${progress}%`
+                      : idx < currentStoryIndex ? '100%' : '0%'
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* User info row */}
+          <div className="flex items-center justify-between pointer-events-auto">
+            <div className="flex items-center gap-2.5">
+              <div className="relative w-9 h-9 rounded-full p-[2px] bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 flex-shrink-0">
+                <div className="w-full h-full rounded-full bg-black p-0.5">
+                  {currentGroup.user.avatar ? (
+                    <img src={currentGroup.user.avatar} className="w-full h-full rounded-full object-cover" alt="" />
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-zinc-800 flex items-center justify-center text-white text-xs font-bold">
+                      {currentGroup.user.name[0]?.toUpperCase()}
+                    </div>
+                  )}
+                </div>
               </div>
               <div>
-                <p className="text-white font-semibold text-sm">
-                  {currentGroup.user.username}
-                </p>
-                <p className="text-white/70 text-xs">
-                  {getTimeAgo(currentStory.createdAt)}
-                </p>
+                <p className="text-white text-sm font-bold leading-tight">{currentGroup.user.username}</p>
+                <p className="text-white/50 text-[10px] uppercase tracking-wider">{getTimeAgo(currentStory.createdAt)}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               {currentStory.mediaType === 'video' && (
                 <button
-                  onClick={() => setIsMuted(!isMuted)}
-                  className="p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors backdrop-blur-sm"
+                  onClick={() => setIsMuted(m => !m)}
+                  className="p-2 text-white hover:bg-white/10 rounded-full transition-colors"
                 >
-                  {isMuted ? (
-                    <VolumeX className="w-5 h-5 text-white" />
-                  ) : (
-                    <Volume2 className="w-5 h-5 text-white" />
-                  )}
+                  {isMuted ? <VolumeX size={19} /> : <Volume2 size={19} />}
                 </button>
               )}
               <button
-                onClick={() => setIsPaused(!isPaused)}
-                className="p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors backdrop-blur-sm"
+                onClick={() => setIsPaused(p => !p)}
+                className="p-2 text-white hover:bg-white/10 rounded-full transition-colors"
               >
-                {isPaused ? (
-                  <Play className="w-5 h-5 text-white" />
-                ) : (
-                  <Pause className="w-5 h-5 text-white" />
-                )}
+                {isPaused ? <Play size={19} /> : <Pause size={19} />}
               </button>
-              <button className="p-2 rounded-full bg-black/50 hover:bg-black/70 transition-colors backdrop-blur-sm">
-                <MoreVertical className="w-5 h-5 text-white" />
+              <button onClick={onClose} className="p-2 text-white hover:bg-white/10 rounded-full transition-colors">
+                <X size={22} />
               </button>
             </div>
           </div>
         </div>
 
-        {/* Media */}
-        <div className="relative flex-1 flex items-center justify-center">
+        {/* ── MEDIA ── */}
+        <div className="relative flex-1 bg-zinc-900">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentStory._id}
-              initial={{ opacity: 0, scale: 0.95 }}
+              initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 1.05 }}
-              transition={{ duration: 0.2 }}
-              className="relative w-full h-full"
+              exit={{ opacity: 0, scale: 1.02 }}
+              transition={{ duration: 0.18 }}
+              className="absolute inset-0"
             >
               {currentStory.mediaType === 'image' ? (
                 <Image
@@ -435,126 +346,123 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
                   autoPlay
                   muted={isMuted}
                   playsInline
-                  loop={false}
                   onEnded={handleNext}
                 />
-              )}
-
-              {currentStory.caption && (
-                <div className="absolute bottom-24 left-4 right-4">
-                  <p className="text-white text-sm bg-black/50 backdrop-blur-sm rounded-lg px-3 py-2">
-                    {currentStory.caption}
-                  </p>
-                </div>
               )}
             </motion.div>
           </AnimatePresence>
 
+          {/* Tap zones */}
           <div className="absolute inset-0 flex z-10">
             <div className="w-1/3 h-full cursor-pointer" onClick={handlePrevious} />
-            <div className="w-1/3 h-full cursor-pointer" onClick={() => setIsPaused(!isPaused)} />
+            <div className="w-1/3 h-full cursor-pointer" onClick={() => setIsPaused(p => !p)} />
             <div className="w-1/3 h-full cursor-pointer" onClick={handleNext} />
           </div>
+
+          {/* Double-tap to like animation */}
+          <AnimatePresence>
+            {showLikeAnim && (
+              <motion.div
+                initial={{ scale: 0, opacity: 1 }}
+                animate={{ scale: 1.6, opacity: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.6 }}
+                className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none"
+              >
+                <Heart size={80} className="text-red-500 fill-red-500 drop-shadow-2xl" />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Caption */}
+          {currentStory.caption && (
+            <div className="absolute bottom-4 left-0 right-0 px-5 z-20 pointer-events-none">
+              <div className="inline-block px-4 py-2 rounded-2xl bg-black/50 backdrop-blur-md border border-white/10 text-white text-sm text-center w-full">
+                {currentStory.caption}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Bottom Actions */}
-        {!isOwnStory && (
-          <div className="absolute bottom-0 left-0 right-0 z-30 p-4 pb-6">
-            <AnimatePresence mode="wait">
-              {showReplyInput ? (
-                <motion.div
-                  key="reply-input"
-                  initial={{ y: 100, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: 100, opacity: 0 }}
-                  className="flex items-center gap-2 bg-black/50 backdrop-blur-md rounded-full p-2 border border-white/20"
-                >
-                  <input
-                    type="text"
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleReply()}
-                    placeholder={`Reply to ${currentGroup.user.username}...`}
-                    className="flex-1 bg-transparent text-white placeholder-white/60 outline-none px-4 py-2 text-sm"
-                    autoFocus
-                  />
+        {/* ── BOTTOM BAR ── */}
+        <div className="relative z-40 px-4 py-4 bg-gradient-to-t from-black/95 to-transparent">
+          {isOwnStory ? (
+            /* OWN STORY — show view count */
+            <div className="flex items-center gap-2 text-white/50 text-xs font-semibold uppercase tracking-widest">
+              <Eye size={15} />
+              <span>{viewCount} {viewCount === 1 ? 'view' : 'views'}</span>
+              {likeCount > 0 && (
+                <>
+                  <span className="text-white/20">·</span>
+                  <Heart size={13} className="fill-red-400 text-red-400" />
+                  <span>{likeCount}</span>
+                </>
+              )}
+            </div>
+          ) : (
+            /* VIEWER — reply + like + send */
+            <div className="flex items-center gap-2.5">
+              {/* Reply input */}
+              <div className="flex-1 flex items-center bg-white/8 backdrop-blur-lg rounded-full border border-white/15 px-4 py-2.5 focus-within:border-white/30 focus-within:bg-white/12 transition-all">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  placeholder={replySent ? '✓ Sent!' : `Reply to ${currentGroup.user.username}...`}
+                  className="bg-transparent border-none outline-none text-white text-sm w-full placeholder-white/40"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  onFocus={() => setIsPaused(true)}
+                  onBlur={() => { if (!replyText) setIsPaused(false) }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleReply() }}
+                  disabled={sendingReply}
+                />
+                {replyText && (
                   <button
                     onClick={handleReply}
-                    disabled={!replyText.trim()}
-                    className="p-2 rounded-full bg-white hover:bg-gray-100 transition-colors disabled:opacity-50"
+                    disabled={sendingReply}
+                    className="ml-2 text-white/60 hover:text-white transition-colors disabled:opacity-50 flex-shrink-0"
                   >
-                    <Send className="w-5 h-5 text-black" />
+                    {sendingReply
+                      ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      : <Send size={16} />
+                    }
                   </button>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="action-buttons"
-                  initial={{ y: 100, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: 100, opacity: 0 }}
-                  className="flex items-center gap-2"
-                >
-                  <div
-                    onClick={() => setShowReplyInput(true)}
-                    className="flex-1 bg-black/50 backdrop-blur-md rounded-full px-5 py-3 cursor-pointer hover:bg-black/60 transition-colors border border-white/20"
-                  >
-                    <span className="text-white/70 text-sm font-medium">
-                      Send message
+                )}
+              </div>
+
+              {/* Like button */}
+              <motion.button
+                whileTap={{ scale: 1.4 }}
+                onClick={handleLike}
+                className="relative flex-shrink-0 p-2.5 rounded-full bg-white/8 border border-white/15 hover:bg-white/15 transition-all"
+              >
+                <Heart
+                  size={22}
+                  className={isLiked ? 'fill-red-500 text-red-500' : 'text-white'}
+                />
+                {likeCount > 0 && (
+                  <div className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 rounded-full flex items-center justify-center border border-black">
+                    <span className="text-[9px] text-white font-black">
+                      {likeCount > 99 ? '99+' : likeCount}
                     </span>
                   </div>
-                  <motion.button
-                    whileTap={{ scale: 0.9 }}
-                    onClick={handleLike}
-                    className="p-3 rounded-full bg-black/50 hover:bg-black/60 backdrop-blur-md transition-colors border border-white/20 relative"
-                  >
-                    <Heart
-                      className={`w-6 h-6 ${isLiked ? 'fill-red-500 text-red-500' : 'text-white'}`}
-                    />
-                    {likeCount > 0 && (
-                      <motion.div
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 rounded-full flex items-center justify-center"
-                      >
-                        <span className="text-white text-[10px] font-bold">
-                          {likeCount > 99 ? '99+' : likeCount}
-                        </span>
-                      </motion.div>
-                    )}
-                  </motion.button>
-                  <button className="p-3 rounded-full bg-black/50 hover:bg-black/60 backdrop-blur-md transition-colors border border-white/20">
-                    <Send className="w-6 h-6 text-white" />
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        )}
+                )}
+              </motion.button>
 
-        {/* View Count for Own Stories */}
-        {isOwnStory && viewCount > 0 && (
-          <div className="absolute bottom-6 left-4 z-30">
-            <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md rounded-full px-3 py-1.5 border border-white/20">
-              <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-                <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-              </svg>
-              <span className="text-white text-xs font-semibold">
-                {viewCount}
-              </span>
+              {/* Share / forward button */}
+              <button className="flex-shrink-0 p-2.5 rounded-full bg-white/8 border border-white/15 hover:bg-white/15 transition-all">
+                <Send size={22} className="text-white" />
+              </button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </motion.div>
   )
 }
 
 function getTimeAgo(dateString: string): string {
-  const date = new Date(dateString)
-  const now = new Date()
-  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000)
-
+  const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000)
   if (seconds < 60) return `${seconds}s`
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`
