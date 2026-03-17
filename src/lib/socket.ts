@@ -21,9 +21,11 @@ let io: SocketIOServer<ClientToServerEvents, ServerToClientEvents> | null = null
 export function initializeSocket(httpServer: HTTPServer) {
   if (io) return io
 
+  const origin = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_URL || '*'
+  
   io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(httpServer, {
     cors: {
-      origin: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+      origin: origin,
       methods: ['GET', 'POST']
     }
   })

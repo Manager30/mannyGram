@@ -1,9 +1,11 @@
-﻿'use client'
+'use client'
 
 import { useState, useEffect, useRef } from 'react'
 import { Bell, Heart, MessageCircle, UserPlus, Eye } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { motion, AnimatePresence } from 'framer-motion'
+
+import { pusherClient } from '@/lib/pusher'
 
 interface Notification {
   _id: string
@@ -33,6 +35,19 @@ export default function NotificationsDropdown() {
       loadNotifications()
     }
   }, [isOpen])
+
+  useEffect(() => {
+    const channel = pusherClient.subscribe('notifications')
+    channel.bind('new-notification', (newNotification: Notification) => {
+      setNotifications((prev) => [newNotification, ...prev])
+      setUnreadCount((prev) => prev + 1)
+    })
+
+    return () => {
+      channel.unbind('new-notification')
+      pusherClient.unsubscribe('notifications')
+    }
+  }, [])
 
   useEffect(() => {
     // Close dropdown when clicking outside
@@ -89,13 +104,19 @@ export default function NotificationsDropdown() {
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case 'like':
+      case 'liked your post':
         return <Heart size={18} className="text-pink-500" fill="currentColor" />
       case 'comment':
+      case 'commented on your story':
         return <MessageCircle size={18} className="text-blue-500" />
       case 'follow':
+      case 'started following you':
         return <UserPlus size={18} className="text-purple-500" />
       case 'story_view':
         return <Eye size={18} className="text-green-500" />
+      case 'mention':
+      case 'mentioned you in a comment':
+        return <AtSign size={18} className="text-indigo-500" />
       default:
         return <Bell size={18} className="text-gray-500" />
     }
@@ -111,8 +132,10 @@ export default function NotificationsDropdown() {
         return 'started following you'
       case 'story_view':
         return 'viewed your story'
+      case 'mention':
+        return 'mentioned you in a comment'
       default:
-        return 'sent you a notification'
+        return notification.type
     }
   }
 
@@ -179,6 +202,7 @@ export default function NotificationsDropdown() {
                     key={notification._id}
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.05 }}
                     onClick={() => {
                       if (!notification.read) {
                         markAsRead(notification._id)
@@ -188,6 +212,9 @@ export default function NotificationsDropdown() {
                       !notification.read ? 'bg-purple-500/5' : ''
                     }`}
                   >
+                    {!notification.read && (
+                      <div className="absolute top-4 right-4 w-2 h-2 rounded-full bg-purple-500" />
+                    )}
                     <div className="flex gap-3">
                       {/* Avatar */}
                       <div className="relative flex-shrink-0">
@@ -198,6 +225,22 @@ export default function NotificationsDropdown() {
                         />
                         {/* Icon Badge */}
                         <div className="absolute -bottom-1 -right-1 bg-[#111] rounded-full p-0.5">
+                          {getNotificationIcon(notification.type)}
+                        </div>
+                      </div>
+
+                      {/* Content */}
+                      <div>
+                        <p className="text-sm">
+                          <span className="font-bold">{notification.sender.name}</span>
+                          <span className="text-gray-400"> {getNotificationText(notification)}</span>
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                        </p>
+                      </div>
+                    </div>
+                  </motion.button>
                           {getNotificationIcon(notification.type)}
                         </div>
                       </div>

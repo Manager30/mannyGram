@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -35,7 +35,7 @@ function getTimeAgo(dateString?: string): string {
 
 export default function PostCard({
   id, author, handle, username, content, timestamp, time,
-  image, avatar, likes = 0, comments = 0, reposts = 0,
+  image, avatar, likes = 0, comments = 0, reposts = 0, views = 0,
   verified = false, initial, isLiked: initialLiked = false,
   onLikeToggle
 }: PostCardProps) {
@@ -77,7 +77,10 @@ export default function PostCard({
   }
 
   const handleCardClick = () => {
-    if (id) router.push(`/post/${id}`)
+    if (id) {
+      fetch(`/api/posts/${id}/view`, { method: 'POST' })
+      router.push(`/post/${id}`)
+    }
   }
 
   // Skip posts with broken local image paths
@@ -126,46 +129,54 @@ export default function PostCard({
           )}
 
           {/* Actions */}
-          <div className="flex items-center gap-1 -ml-2">
-            {/* Like */}
-            <motion.button
-              whileTap={{ scale: 0.85 }}
-              onClick={handleLike}
-              disabled={liking}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all ${
-                liked
-                  ? 'text-red-400 bg-red-400/10'
-                  : 'text-white/40 hover:text-red-400 hover:bg-red-400/10'
-              }`}
-            >
-              <Heart size={15} className={liked ? 'fill-red-400' : ''} />
-              <span>{likeCount > 0 ? likeCount.toLocaleString() : ''}</span>
-            </motion.button>
+          <div className="flex items-center justify-between -ml-2">
+            <div className="flex items-center gap-1">
+              {/* Comment */}
+              <button
+                onClick={(e) => { e.stopPropagation(); if (id) router.push(`/post/${id}`) }}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-white/40 hover:text-blue-400 hover:bg-blue-400/10 transition-all"
+              >
+                <MessageCircle size={18} />
+                <span>{comments > 0 ? comments.toLocaleString() : ''}</span>
+              </button>
 
-            {/* Comment */}
-            <button
-              onClick={(e) => { e.stopPropagation(); if (id) router.push(`/post/${id}`) }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-white/40 hover:text-blue-400 hover:bg-blue-400/10 transition-all"
-            >
-              <MessageCircle size={15} />
-              <span>{comments > 0 ? comments.toLocaleString() : ''}</span>
-            </button>
+              {/* Repost */}
+              <button
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-white/40 hover:text-green-400 hover:bg-green-400/10 transition-all"
+              >
+                <Repeat2 size={18} />
+                <span>{reposts > 0 ? reposts.toLocaleString() : ''}</span>
+              </button>
 
-            {/* Repost */}
-            <button
-              onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-white/40 hover:text-green-400 hover:bg-green-400/10 transition-all"
-            >
-              <Repeat2 size={15} />
-              <span>{reposts > 0 ? reposts.toLocaleString() : ''}</span>
-            </button>
+              {/* Like */}
+              <motion.button
+                whileTap={{ scale: 0.85 }}
+                onClick={handleLike}
+                disabled={liking}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                  liked
+                    ? 'text-red-400'
+                    : 'text-white/40 hover:text-red-400'
+                }`}
+              >
+                <Heart size={18} className={liked ? 'fill-red-400' : ''} />
+                <span>{likeCount > 0 ? likeCount.toLocaleString() : ''}</span>
+              </motion.button>
+
+              {/* Views */}
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-white/40">
+                <BarChart2 size={18} />
+                <span>{views > 0 ? views.toLocaleString() : ''}</span>
+              </div>
+            </div>
 
             {/* Share */}
             <button
               onClick={(e) => e.stopPropagation()}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-white/40 hover:text-purple-400 hover:bg-purple-400/10 transition-all"
             >
-              <Send size={15} />
+              <Send size={18} />
             </button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
@@ -30,9 +30,9 @@ export default function ExplorePage() {
 
   const loadGlobalTrends = useCallback(async () => {
     try {
-      const res = await fetch('/api/trending/global')
+      const res = await fetch('/api/trending')
       const data = await safeJson(res)
-      if (data?.trends) setGlobalTrends(data.trends)
+      if (data?.articles) setGlobalTrends(data.articles)
     } catch {}
   }, [])
 
@@ -209,38 +209,34 @@ export default function ExplorePage() {
 
               {/* TRENDING */}
               {activeTab === 'trending' && (
-                <motion.div key="trending" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
+                <motion.div key="trending" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   {globalTrends.length === 0 ? (
                     <p className="text-center py-10 text-gray-500">No trends available</p>
                   ) : (
-                    globalTrends.map((trend, i) => (
-                      <motion.button
-                        key={trend.id}
-                        initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.04 }}
-                        onClick={() => trend.url ? window.open(trend.url, '_blank') : router.push(`/search?q=${encodeURIComponent(trend.topic)}`)}
-                        className="w-full relative group overflow-hidden bg-[#0d0d0d] border border-white/5 rounded-2xl p-5 text-left hover:border-white/20 transition-all"
-                      >
-                        <div className="flex items-start gap-3">
-                          <span className="text-2xl mt-0.5">{trend.icon}</span>
-                          <div className="flex-1">
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-[10px] text-gray-600 uppercase tracking-wider">{trend.category}</span>
-                              <span className={`text-[9px] font-black px-2 py-0.5 rounded-full ${
-                                trend.heat === 'Hot' ? 'bg-orange-500/20 text-orange-400' :
-                                trend.heat === 'Live' ? 'bg-red-500/20 text-red-400' :
-                                trend.heat === 'New' ? 'bg-blue-500/20 text-blue-400' :
-                                'bg-purple-500/20 text-purple-400'
-                              }`}>{trend.heat}</span>
-                            </div>
-                            <h3 className="font-black text-base mb-1 group-hover:text-purple-400 transition-colors">{trend.topic}</h3>
-                            {trend.description && <p className="text-xs text-gray-500 line-clamp-2">{trend.description}</p>}
-                            <p className="text-xs text-gray-600 mt-1">{trend.posts} posts</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {globalTrends.map((article, i) => (
+                        <motion.a
+                          key={article.id || i}
+                          href={article.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.05 }}
+                          className="block bg-white/5 rounded-2xl overflow-hidden hover:bg-white/10 transition-all group"
+                        >
+                          <div className="relative h-40">
+                            <img src={article.urlToImage || '/og-image.jpg'} alt={article.title} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+                            <div className="absolute bottom-2 left-2 px-2 py-1 bg-black/50 rounded-md text-xs font-bold">{article.source.name}</div>
                           </div>
-                          <ArrowRight size={14} className="text-gray-700 group-hover:text-white group-hover:translate-x-1 transition-all mt-1" />
-                        </div>
-                      </motion.button>
-                    ))
+                          <div className="p-4">
+                            <h3 className="font-bold text-sm mb-1 line-clamp-2">{article.title}</h3>
+                            <p className="text-xs text-gray-400">{formatDistanceToNow(new Date(article.publishedAt), { addSuffix: true })}</p>
+                          </div>
+                        </motion.a>
+                      ))}
+                    </div>
                   )}
                 </motion.div>
               )}

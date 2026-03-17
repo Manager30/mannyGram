@@ -1,30 +1,14 @@
-﻿import { MetadataRoute } from 'next'
-
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://manny-gram.vercel.app'
+import { MetadataRoute } from 'next'
 
 export default function robots(): MetadataRoute.Robots {
+  const baseUrl = process.env.NEXT_PUBLIC_URL || 'https://mannygram.vercel.app'
+
   return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: ['/', '/explore', '/profile/'],
-        disallow: ['/api/', '/notifications', '/messages', '/settings', '/_next/', '/admin/'],
-      },
-      {
-        userAgent: 'Googlebot',
-        allow: '/',
-        disallow: ['/api/', '/_next/'],
-      },
-      { userAgent: 'GPTBot', allow: '/' },
-      { userAgent: 'ChatGPT-User', allow: '/' },
-      { userAgent: 'Claude-Web', allow: '/' },
-      { userAgent: 'anthropic-ai', allow: '/' },
-      { userAgent: 'PerplexityBot', allow: '/' },
-      { userAgent: 'Bingbot', allow: '/' },
-      { userAgent: 'Slurp', allow: '/' },
-      { userAgent: 'DuckDuckBot', allow: '/' },
-    ],
-    sitemap: APP_URL + '/sitemap.xml',
-    host: APP_URL,
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      disallow: ['/api/', '/settings/', '/messages/'],
+    },
+    sitemap: `${baseUrl}/sitemap.xml`,
   }
 }

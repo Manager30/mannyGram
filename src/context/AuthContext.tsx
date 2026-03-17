@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { signIn, signOut, useSession } from 'next-auth/react'
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signup = async (name: string, username: string, email: string, password: string) => {
-    const res = await fetch('/api/users/register', {
+    const res = await fetch('/api/auth/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, username, email, password }),

@@ -17,188 +17,49 @@ import {
   Plus, X, MoreHorizontal, TrendingUp, Flame, Menu
 } from 'lucide-react'
 
+import { PostCard, PostComposer, StoriesBar, TrendingPanel } from '@/components/feed'
+
 export default function HomePage() {
-  const router = useRouter()
-  const [activeTab, setActiveTab] = useState<'forYou' | 'following'>('forYou')
-  const [likedPosts, setLikedPosts] = useState<number[]>([])
-  const [repostedPosts, setRepostedPosts] = useState<number[]>([])
-  const [notifications, setNotifications] = useState<{id: number, text: string}[]>([])
-  const [selectedUser, setSelectedUser] = useState<any>(null)
-  const [postContent, setPostContent] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [showMobileMenu, setShowMobileMenu] = useState(false)
-  const [isMobile, setIsMobile] = useState(false)
+  const [posts, setPosts] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768)
+    const fetchPosts = async () => {
+      try {
+        const res = await fetch('/api/posts/feed')
+        const data = await res.json()
+        if (data.posts) {
+          setPosts(data.posts)
+        }
+      } catch (error) {
+        console.error("Failed to fetch posts", error)
+      }
+      setLoading(false)
     }
-    checkMobile()
-    window.addEventListener('resize', checkMobile)
-    return () => window.removeEventListener('resize', checkMobile)
+    fetchPosts()
   }, [])
 
-  const currentUser = {
-    name: 'You',
-    handle: '@manny',
-    bio: 'AI Designer & Visionary',
-    followers: '12K',
-    img: 'from-purple-600 to-blue-500',
-    avatar: 'Ã°Å¸â€˜Â¤'
-  }
-
-  const addNotification = (text: string) => {
-    const id = Date.now()
-    setNotifications(prev => [...prev, { id, text }])
-    setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== id)), 3000)
-  }
-
-  const [posts, setPosts] = useState([
-    { id: 1, author: { name: 'Sarah Chen', username: '@sarahchen', verified: true, avatar: 'Ã°Å¸â€˜Â©Ã¢â‚¬ÂÃ°Å¸â€™Â¼' }, time: '2h', content: 'Just shipped a major update to our design system Ã°Å¸Å¡â‚¬', likes: 1234, comments: 89, reposts: 234, gradient: "from-purple-500 to-pink-500" },
-    { id: 2, author: { name: 'Tech Daily', username: '@tech_daily', verified: true, avatar: 'Ã°Å¸â€œÂ±' }, time: '4h', content: 'AI milestone reached. This changes everything.', image: true, likes: 5678, comments: 432, reposts: 1891, gradient: "from-blue-500 to-cyan-500" },
-    { id: 3, author: { name: 'Alex Rivera', username: '@alex_dev', verified: false, avatar: 'Ã°Å¸Â§â€˜Ã¢â‚¬ÂÃ°Å¸â€™Â»' }, time: '6h', content: 'Best productivity tip: Take breaks. Your brain needs rest Ã°Å¸Â§Â Ã¢Å“Â¨', likes: 892, comments: 45, reposts: 178, gradient: "from-yellow-400 to-red-500" },
-  ])
-
-  const handleLike = (id: number, author: string) => {
-    if (!likedPosts.includes(id)) {
-      setLikedPosts(prev => [...prev, id])
-      addNotification(`Liked ${author}'s post! Ã¢ÂÂ¤Ã¯Â¸Â`)
-    } else {
-      setLikedPosts(prev => prev.filter(p => p !== id))
-    }
-  }
-
-  const handleRepost = (id: number, author: string) => {
-    if (!repostedPosts.includes(id)) {
-      setRepostedPosts(prev => [...prev, id])
-      addNotification(`Reposted ${author}'s post! Ã°Å¸â€â€ž`)
-    } else {
-      setRepostedPosts(prev => prev.filter(p => p !== id))
-    }
-  }
-
-  const handlePost = () => {
-    if (!postContent.trim()) return
-    const newPost = {
-      id: Date.now(),
-      author: { name: currentUser.name, username: currentUser.handle, verified: false, avatar: currentUser.avatar },
-      time: 'now',
-      content: postContent,
-      likes: 0,
-      comments: 0,
-      reposts: 0,
-      gradient: currentUser.img,
-    }
-    setPosts([newPost, ...posts])
-    setPostContent('')
-    addNotification('Post published! Ã°Å¸Å¡â‚¬')
-  }
-
-  const navItems = [
-    { icon: Home, label: 'Home', href: '/', badge: 0 },
-    { icon: Search, label: 'Explore', href: '/explore', badge: 0 },
-    { icon: Bell, label: 'Notifications', href: '/notifications', badge: 12 },
-    { icon: Mail, label: 'Messages', href: '/messages', badge: 3 },
-    { icon: User, label: 'Profile', href: '/profile', badge: 0 },
-  ]
-
   return (
-    <div className="min-h-screen bg-black text-white pb-16 md:pb-0">
-      <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm">
-        <AnimatePresence>
-          {notifications.map((n) => (
-            <motion.div
-              key={n.id}
-              initial={{ opacity: 0, x: 50 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              className="bg-white/10 backdrop-blur-2xl border border-white/20 px-4 py-3 rounded-full shadow-2xl flex items-center gap-3"
-            >
-              <div className="w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
-              <span className="text-sm font-bold">{n.text}</span>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4">
+      <div className="md:col-span-2 lg:col-span-3">
+        <StoriesBar />
+        <PostComposer onPostCreated={(newPost) => setPosts([newPost, ...posts])} />
+        <div className="mt-4 space-y-4">
+          {loading ? (
+            <div className="flex justify-center items-center p-8">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            </div>
+          ) : (
+            posts.map(post => <PostCard key={post._id} {...post} />)
+          )}
+        </div>
       </div>
-
-      <div className="max-w-[1280px] mx-auto flex">
-        <aside className="hidden md:flex w-20 lg:w-[275px] h-screen sticky top-0 flex-col justify-between p-4 border-r border-white/5">
-          <div>
-            <div onClick={() => router.push('/')} className="p-3 mb-6 cursor-pointer">
-              <div className="w-10 h-10 bg-gradient-to-tr from-purple-500 to-pink-500 rounded-full" />
-            </div>
-            <nav className="space-y-2">
-              {navItems.map((item) => (
-                <button
-                  key={item.label}
-                  onClick={() => router.push(item.href)}
-                  className="w-full flex items-center gap-4 px-4 py-3 rounded-full hover:bg-white/5 transition-all group relative"
-                >
-                  <item.icon size={26} className="group-hover:scale-110 transition-all" />
-                  <span className="hidden lg:block text-lg font-medium">{item.label}</span>
-                  {item.badge > 0 && (
-                    <span className="absolute top-2 left-8 lg:left-auto lg:right-4 bg-purple-500 text-white text-xs px-2 py-0.5 rounded-full">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </nav>
-            <button
-              onClick={() => document.getElementById('post-composer')?.focus()}
-              className="w-full mt-4 bg-gradient-to-r from-purple-600 to-pink-600 py-3 rounded-full font-bold hover:scale-105 transition-all"
-            >
-              <span className="lg:hidden"><Plus size={24} className="mx-auto" /></span>
-              <span className="hidden lg:inline">Post</span>
-            </button>
-          </div>
-        </aside>
-
-        <main className="flex-1 max-w-[600px] border-r border-white/5">
-          <header className="sticky top-0 backdrop-blur-xl bg-black/60 border-b border-white/5 z-40">
-            <div className="flex md:hidden items-center justify-between p-4">
-              <button onClick={() => setShowMobileMenu(!showMobileMenu)} className="p-2">
-                <Menu size={24} />
-              </button>
-              <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full" />
-              <button onClick={() => router.push('/settings')} className="p-2">
-                <Settings size={20} />
-              </button>
-            </div>
-            <div className="flex border-b border-white/5">
-              <button
-                onClick={() => setActiveTab('forYou')}
-                className={`flex-1 py-4 font-bold ${activeTab === 'forYou' ? 'border-b-4 border-purple-500' : 'text-gray-500'}`}
-              >
-                For You
-              </button>
-              <button
-                onClick={() => setActiveTab('following')}
-                className={`flex-1 py-4 font-bold ${activeTab === 'following' ? 'border-b-4 border-purple-500' : 'text-gray-500'}`}
-              >
-                Following
-              </button>
-            </div>
-          </header>
-
-          {/* Stories Section */}
-          <StoryCircles />
-
-          <div className="p-4 border-b border-white/5">
-            <div className="flex gap-3">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 shrink-0" />
-              <div className="flex-1">
-                <textarea
-                  id="post-composer"
-                  placeholder="What's happening?!"
-                  value={postContent}
-                  onChange={(e) => setPostContent(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && e.ctrlKey && handlePost()}
-                  className="w-full bg-transparent outline-none resize-none placeholder-gray-600"
-                  rows={isMobile ? 2 : 3}
-                />
-                <div className="flex justify-between items-center mt-2">
-                  <div className="flex gap-1">
+      <div className="hidden lg:block">
+        <TrendingPanel />
+      </div>
+    </div>
+  )
+}                  <div className="flex gap-1">
                     <button className="p-2 hover:bg-purple-500/10 rounded-full">Ã°Å¸â€œÂ·</button>
                     <button className="p-2 hover:bg-purple-500/10 rounded-full">Ã°Å¸Å½Â¥</button>
                     <button className="p-2 hover:bg-purple-500/10 rounded-full">Ã°Å¸â€œÅ </button>

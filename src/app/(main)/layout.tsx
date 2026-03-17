@@ -1,7 +1,20 @@
-﻿'use client'
+import Sidebar from '@/components/Sidebar'
+import CallView from '@/components/CallView'
+import { CallProvider, useCall } from '@/context/CallContext'
 
-export const dynamic = 'force-dynamic'
-export const dynamicParams = true
+function AppLayout({ children }: { children: React.ReactNode }) {
+  const { call } = useCall()
+
+  return (
+    <div className="flex h-screen bg-background">
+      <Sidebar />
+      <main className="flex-1 flex flex-col overflow-hidden">
+        {children}
+      </main>
+      {call && <CallView />}
+    </div>
+  )
+}
 
 export default function MainLayout({
   children,
@@ -9,8 +22,8 @@ export default function MainLayout({
   children: React.ReactNode
 }) {
   return (
-    <main className="flex-1 overflow-y-auto">
-      {children}
-    </main>
+    <CallProvider>
+      <AppLayout>{children}</AppLayout>
+    </CallProvider>
   )
 }

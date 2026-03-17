@@ -47,13 +47,26 @@ export default function SettingsPage() {
     language: 'en',
   })
 
+  const [mocking, setMocking] = useState(false)
+
   const sections = [
     { id: 'account' as const, name: 'Profile', icon: User, desc: 'Public identity' },
     { id: 'notifications' as const, name: 'Alerts', icon: Bell, desc: 'Stay connected' },
     { id: 'privacy' as const, name: 'Security', icon: Lock, desc: 'Privacy & Safety' },
     { id: 'appearance' as const, name: 'Visuals', icon: Palette, desc: 'Theme & Style' },
     { id: 'language' as const, name: 'Region', icon: Globe, desc: 'Localization' },
+    { id: 'developer' as const, name: 'Developer', icon: Zap, desc: 'Advanced settings' },
   ]
+
+  const toggleMocking = async () => {
+    const action = mocking ? 'stop' : 'start'
+    try {
+      await fetch(`/api/notifications/mock?action=${action}`, { method: 'POST' })
+      setMocking(!mocking)
+    } catch (e) {
+      console.error('Failed to toggle mocking', e)
+    }
+  }
 
   const handleUpdate = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
@@ -339,16 +352,34 @@ export default function SettingsPage() {
           className="w-full px-5 py-4 bg-white/[0.03] border border-white/10 rounded-2xl text-white focus:border-purple-500/50 outline-none transition-all cursor-pointer"
         >
           <option value="en">English</option>
-          <option value="es">EspaÃƒÂ±ol</option>
-          <option value="fr">FranÃƒÂ§ais</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
           <option value="de">Deutsch</option>
-          <option value="pt">PortuguÃƒÂªs</option>
-          <option value="ja">Ã¦â€”Â¥Ã¦Å“Â¬Ã¨ÂªÅ¾</option>
-          <option value="ko">Ã­â€¢Å“ÃªÂµÂ­Ã¬â€“Â´</option>
-          <option value="zh">Ã¤Â¸Â­Ã¦â€“â€¡</option>
-          <option value="ar">Ã˜Â§Ã™â€žÃ˜Â¹Ã˜Â±Ã˜Â¨Ã™Å Ã˜Â©</option>
-          <option value="hi">Ã Â¤Â¹Ã Â¤Â¿Ã Â¤Â¨Ã Â¥ÂÃ Â¤Â¦Ã Â¥â‚¬</option>
+          <option value="pt">Português</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+          <option value="zh">中文</option>
+          <option value="ar">العربية</option>
+          <option value="hi">हिन्दी</option>
         </select>
+      </div>
+    </motion.div>
+  )
+
+  const renderDeveloper = () => (
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }} 
+      animate={{ opacity: 1, y: 0 }} 
+      className="space-y-4"
+    >
+      <div className="p-6 bg-white/[0.02] border border-white/5 rounded-3xl">
+        <h3 className="font-bold text-sm tracking-tight mb-2">Mock Real-time Notifications</h3>
+        <p className="text-[10px] text-gray-500 uppercase font-black tracking-tighter mb-4">Simulate live activity like new followers, likes, and comments.</p>
+        <button 
+          onClick={toggleMocking}
+          className={`w-full p-4 rounded-2xl font-bold text-sm transition-all ${mocking ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30' : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'}`}>
+          {mocking ? 'Stop Mocking' : 'Start Mocking'}
+        </button>
       </div>
     </motion.div>
   )
@@ -441,6 +472,7 @@ export default function SettingsPage() {
               {activeSection === 'privacy' && renderPrivacy()}
               {activeSection === 'appearance' && renderAppearance()}
               {activeSection === 'language' && renderLanguage()}
+              {activeSection === 'developer' && renderDeveloper()}
             </AnimatePresence>
           </div>
 

@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -113,7 +113,7 @@ export default function StoriesBar() {
                 {/* Rainbow ring for unviewed */}
                 <div className={`absolute -inset-[2px] rounded-full ${
                   story.hasUnviewed
-                    ? 'bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]'
+                    ? 'bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] animate-pulse shadow-[0_0_15px_rgba(238,42,123,0.3)]'
                     : 'bg-zinc-700'
                 }`} />
                 <div className="relative w-[68px] h-[68px] rounded-full p-[3px] bg-black">

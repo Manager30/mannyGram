@@ -12,6 +12,8 @@ const PostSchema = new mongoose.Schema({
   image: { type: String },
   likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   comments: [CommentSchema],
+  reposts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  views: { type: Number, default: 0 },
   createdAt: { type: Date, default: Date.now }
 })
 

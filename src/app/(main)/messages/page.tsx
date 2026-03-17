@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +12,10 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
+
+import { useSocket } from '@/context/SocketContext'
+
+import { useCall } from '@/context/CallContext'
 
 function HeartBurst({ show }: { show: boolean }) {
   return (
@@ -38,7 +42,8 @@ export default function MessagesPage() {
   const selectedUserId = searchParams.get('user')
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const pollRef = useRef<NodeJS.Timeout | null>(null)
+  const { socket, isConnected } = useSocket()
+  const { startCall } = useCall()
 
   const [conversations, setConversations] = useState<any[]>([])
   const [selectedUser, setSelectedUser] = useState<any>(null)
@@ -49,14 +54,42 @@ export default function MessagesPage() {
   const [showHeart, setShowHeart] = useState(false)
   const [likedMsgs, setLikedMsgs] = useState<Set<string>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
+  const [isTyping, setIsTyping] = useState(false)
 
   const currentUserId = (session?.user as any)?.id || (session?.user as any)?._id
+
+  const handleStartCall = (video: boolean) => {
+    if (selectedUser) {
+      startCall(selectedUser, video)
+    }
+  }
 
   const scrollToBottom = useCallback(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
   }, [])
+
+  useEffect(() => {
+    if (socket && selectedUserId) {
+      socket.emit('join-room', selectedUserId)
+
+      socket.on('receive-message', (newMessage: any) => {
+        setMessages((prev) => [...prev, newMessage])
+        scrollToBottom()
+      })
+
+      socket.on('typing', () => setIsTyping(true))
+      socket.on('stop-typing', () => setIsTyping(false))
+
+      return () => {
+        socket.emit('leave-room', selectedUserId)
+        socket.off('receive-message')
+        socket.off('typing')
+        socket.off('stop-typing')
+      }
+    }
+  }, [socket, selectedUserId, scrollToBottom])
 
   const loadConversations = useCallback(async () => {
     try {
@@ -101,46 +134,45 @@ export default function MessagesPage() {
     }
   }, [])
 
-  const startPolling = useCallback((userId: string) => {
-    if (pollRef.current) clearInterval(pollRef.current)
-    pollRef.current = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/messages/${userId}`)
-        if (res.ok) {
-          const data = await res.json()
-          const newMsgs = data.messages || []
-          setMessages(prev => {
-            if (newMsgs.length > prev.length) {
-              setTimeout(scrollToBottom, 50)
-              return newMsgs
-            }
-            return prev
-          })
-        }
-      } catch {}
-    }, 3000)
-  }, [scrollToBottom])
-
   useEffect(() => {
     loadConversations()
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current)
-    }
   }, [loadConversations])
 
   useEffect(() => {
     if (selectedUserId) {
       loadUser(selectedUserId)
       loadMessages(selectedUserId)
-      startPolling(selectedUserId)
-    } else {
-      if (pollRef.current) clearInterval(pollRef.current)
+      markAsRead(selectedUserId)
+    } 
+  }, [selectedUserId, loadUser, loadMessages])
+
+  const markAsRead = async (userId: string) => {
+    try {
+      await fetch('/api/messages/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId })
+      })
+    } catch (e) {
+      console.error('Mark as read error:', e)
     }
-  }, [selectedUserId, loadUser, loadMessages, startPolling])
+  }
+
+  const handleTyping = () => {
+    if (socket && selectedUserId) {
+      socket.emit('typing', selectedUserId)
+    }
+  }
+
+  const handleStopTyping = () => {
+    if (socket && selectedUserId) {
+      socket.emit('stop-typing', selectedUserId)
+    }
+  }
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newMessage.trim() || !selectedUserId || sending) return
+    if (!newMessage.trim() || !selectedUserId || sending || !socket) return
 
     const text = newMessage.trim()
     setNewMessage('')
@@ -159,31 +191,13 @@ export default function MessagesPage() {
     setMessages(prev => [...prev, optimistic])
     setTimeout(scrollToBottom, 50)
 
-    try {
-      const res = await fetch('/api/messages/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipient: selectedUserId, content: text })
-      })
+    socket.emit('send-message', { recipient: selectedUserId, content: text })
+    handleStopTyping()
 
-      const data = await res.json()
-
-      if (res.ok && data.message) {
-        setMessages(prev =>
-          prev.map(m => (m._id === tempId ? data.message : m))
-        )
-        loadConversations()
-      } else {
-        setMessages(prev => prev.filter(m => m._id !== tempId))
-        console.error('Send failed:', data.error)
-      }
-    } catch (err) {
-      setMessages(prev => prev.filter(m => m._id !== tempId))
-      console.error('Send error:', err)
-    } finally {
-      setSending(false)
-      inputRef.current?.focus()
-    }
+    // We are sending the message via socket, so we don't need to make a POST request here.
+    // The server will handle saving the message to the database and broadcasting it to the recipient.
+    setSending(false)
+    inputRef.current?.focus()
   }
 
   const sendHeart = async () => {
@@ -341,17 +355,17 @@ export default function MessagesPage() {
                   </div>
                 </button>
               </div>
-              <div className="flex items-center gap-1">
-                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Call">
-                  <Phone size={19} />
-                </button>
-                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Video call">
-                  <Video size={20} />
-                </button>
-                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Info">
-                  <Info size={20} />
-                </button>
-              </div>
+              <div className="flex items-center gap-2">
+                  <button onClick={() => handleStartCall(false)} className="p-2 hover:bg-white/10 rounded-full transition text-gray-400 hover:text-white" aria-label="Call">
+                    <Phone size={20} />
+                  </button>
+                  <button onClick={() => handleStartCall(true)} className="p-2 hover:bg-white/10 rounded-full transition text-gray-400 hover:text-white" aria-label="Video call">
+                    <Video size={20} />
+                  </button>
+                  <button className="p-2 hover:bg-white/10 rounded-full transition text-gray-400 hover:text-white" aria-label="Info">
+                    <Info size={20} />
+                  </button>
+                </div>
             </header>
 
             {/* Messages */}
@@ -429,7 +443,7 @@ export default function MessagesPage() {
                           {msg._optimistic ? (
                             <Loader2 size={10} className="animate-spin text-gray-600" />
                           ) : msg.read ? (
-                            <CheckCheck size={12} className="text-purple-400" />
+                            <CheckCheck size={12} className="text-blue-500" />
                           ) : (
                             <Check size={12} className="text-gray-600" />
                           )}
@@ -439,6 +453,24 @@ export default function MessagesPage() {
                   </motion.div>
                 )
               })}
+
+              <AnimatePresence>
+                {isTyping && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    className="flex items-center gap-2 px-5 py-2"
+                  >
+                    <img src={selectedUser.avatar || '/default-avatar.png'} className="w-6 h-6 rounded-full object-cover" alt="" />
+                    <div className="flex items-center gap-1">
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* Message Input */}
@@ -458,7 +490,11 @@ export default function MessagesPage() {
                   ref={inputRef}
                   type="text"
                   value={newMessage}
-                  onChange={e => setNewMessage(e.target.value)}
+                  onChange={e => {
+                    setNewMessage(e.target.value)
+                    handleTyping()
+                  }}
+                  onBlur={handleStopTyping}
                   onKeyDown={e => { 
                     if (e.key === 'Enter' && !e.shiftKey) { 
                       e.preventDefault()

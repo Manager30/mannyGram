@@ -1,27 +1,21 @@
-﻿import { NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
 import bcrypt from 'bcryptjs'
 import { sendWelcomeEmail } from '@/lib/email'
+import { z } from 'zod'
+
+const signupSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters'),
+  username: z.string().min(3, 'Username must be at least 3 characters'),
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters')
+})
 
 export async function POST(request: Request) {
   try {
-    const { name, username, email, password } = await request.json()
-
-    // Validation
-    if (!name || !username || !email || !password) {
-      return NextResponse.json(
-        { error: 'All fields are required' },
-        { status: 400 }
-      )
-    }
-
-    if (password.length < 6) {
-      return NextResponse.json(
-        { error: 'Password must be at least 6 characters' },
-        { status: 400 }
-      )
-    }
+    const body = await request.json()
+    const { name, username, email, password } = signupSchema.parse(body)
 
     await connectDB()
 
@@ -72,7 +66,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: 'Account created successfully! Check your email for a welcome message.',
+      message:
+        'Account created successfully! Check your email for a welcome message.',
       user: {
         id: user._id,
         name: user.name,
@@ -82,6 +77,9 @@ export async function POST(request: Request) {
       }
     })
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: error.errors }, { status: 400 })
+    }
     console.error('Signup error:', error)
     return NextResponse.json(
       { error: 'Something went wrong. Please try again.' },

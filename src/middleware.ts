@@ -1,7 +1,7 @@
-﻿import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
-const PUBLIC = ['/login', '/signup', '/api/auth', '/api/users/register', '/api/auth/login', '/api/auth/signup']
+const PUBLIC = ['/login', '/signup', '/api/auth', '/api/auth/login', '/api/auth/signup']
 const PUBLIC_PREFIX = ['/_next/', '/favicon', '/icon', '/manifest', '/sw.js', '/badge', '/apple', '/browserconfig', '/robots.txt', '/sitemap', '/googlec', '/opengraph', '/twitter', '/og-image']
 
 export async function middleware(req: NextRequest) {

@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Camera, Sparkles, ImageIcon, Loader2 } from 'lucide-react'
+import CameraView from '@/components/CameraView'
 
 interface CreateStoryModalProps {
   isOpen: boolean
@@ -18,6 +19,7 @@ export default function CreateStoryModal({ isOpen, onClose, onSuccess }: CreateS
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [error, setError] = useState('')
+  const [showCamera, setShowCamera] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -110,6 +112,10 @@ export default function CreateStoryModal({ isOpen, onClose, onSuccess }: CreateS
     setError('')
     setUploadProgress(0)
     if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  if (showCamera) {
+    return <CameraView onClose={() => setShowCamera(false)} />
   }
 
   return (
@@ -276,6 +282,13 @@ export default function CreateStoryModal({ isOpen, onClose, onSuccess }: CreateS
                   >
                     <ImageIcon size={20} />
                     Choose Photo or Video
+                  </button>
+                  <button
+                    onClick={() => setShowCamera(true)}
+                    className="w-full py-3.5 bg-white/5 border border-white/10 rounded-2xl font-bold text-white text-sm hover:bg-white/10 transition-all flex items-center justify-center gap-3"
+                  >
+                    <Camera size={20} />
+                    Use Camera
                   </button>
                   <p className="text-[10px] text-gray-600 font-medium uppercase tracking-wider">
                     Max 50MB · MP4 · MOV · JPG · PNG · GIF

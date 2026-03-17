@@ -4,16 +4,17 @@ import User from '@/lib/models/User'
 import { comparePassword, generateToken } from '@/lib/auth'
 import { cookies } from 'next/headers'
 
+import { z } from 'zod'
+
+const loginSchema = z.object({
+  email: z.string().email('Invalid email address'),
+  password: z.string()
+})
+
 export async function POST(request: Request) {
   try {
-    const { email, password } = await request.json()
-
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: 'Email and password are required' },
-        { status: 400 }
-      )
-    }
+    const body = await request.json()
+    const { email, password } = loginSchema.parse(body)
 
     await connectDB()
 
@@ -60,6 +61,10 @@ export async function POST(request: Request) {
       }
     })
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: error.errors }, { status: 400 })
+    }
+
     console.error('Login error:', error)
     return NextResponse.json(
       { error: 'Failed to login' },

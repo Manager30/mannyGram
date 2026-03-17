@@ -1,4 +1,4 @@
-﻿/**
+/**
  * API BASE URL UTILITY
  * 
  * This ensures all API calls work on both:
@@ -11,29 +11,11 @@
  * Get the base URL for API calls
  * Works in both client and server components
  */
-export function getBaseUrl(): string {
-  // Browser (client-side)
-  if (typeof window !== 'undefined') {
-    return window.location.origin
-  }
-  
-  // Server-side
-  // Vercel
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`
-  }
-  
-  // Netlify
-  if (process.env.NETLIFY) {
-    return process.env.URL || 'http://localhost:3000'
-  }
-  
-  // Custom production URL
-  if (process.env.NEXT_PUBLIC_APP_URL) {
-    return process.env.NEXT_PUBLIC_APP_URL
-  }
-  
-  // Development fallback
+export function getBaseUrl() {
+  if (typeof window !== 'undefined') return ''
+  if (process.env.NEXT_PUBLIC_URL) return process.env.NEXT_PUBLIC_URL
+  if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
   return 'http://localhost:3000'
 }
 

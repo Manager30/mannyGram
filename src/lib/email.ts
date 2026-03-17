@@ -1,4 +1,4 @@
-﻿// src/lib/email.ts
+// src/lib/email.ts
 // Fixed for Next.js webpack - nodemailer requires require() not import
 
 let nodemailer: any = null
@@ -37,40 +37,21 @@ function createTransporter() {
   })
 }
 
-export async function sendWelcomeEmail(to: string, name: string): Promise<void> {
+import { render } from '@react-email/render'
+import WelcomeEmail from '@/emails/Welcome'
+
+export async function sendWelcomeEmail(to: string, name: string, username: string): Promise<void> {
   try {
     const transporter = createTransporter()
     if (!transporter) return
 
+    const emailHtml = render(<WelcomeEmail name={name} username={username} />)
+
     await transporter.sendMail({
       from: `"Mannygram" <${process.env.SMTP_USER}>`,
       to,
-      subject: 'Welcome to Mannygram! 🎉',
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#0a0a0a;color:white;padding:40px;border-radius:16px;">
-          <h1 style="font-size:32px;background:linear-gradient(135deg,#a855f7,#ec4899);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px;">
-            Welcome to Mannygram! ✨
-          </h1>
-          <p style="color:#9ca3af;font-size:16px;margin-bottom:24px;">
-            Hey <strong style="color:white">${name}</strong>, your account is ready!
-          </p>
-          <div style="background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:24px;margin-bottom:32px;">
-            <p style="color:#e5e7eb;margin:0 0 12px;font-weight:bold;">Get started:</p>
-            <ul style="color:#9ca3af;line-height:2;margin:0;padding-left:20px;">
-              <li>📸 Share posts and stories</li>
-              <li>🤝 Follow people you know</li>
-              <li>💬 Send direct messages</li>
-              <li>🎥 Create and watch Reels</li>
-              <li>🌍 Explore trending topics</li>
-            </ul>
-          </div>
-          <a href="${process.env.NEXTAUTH_URL || 'http://localhost:3000'}"
-             style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#ec4899);color:white;padding:14px 32px;border-radius:50px;text-decoration:none;font-weight:bold;font-size:16px;">
-            Open Mannygram →
-          </a>
-          <p style="color:#4b5563;margin-top:32px;font-size:12px;">© 2026 Mannygram. You're receiving this because you created an account.</p>
-        </div>
-      `
+      subject: 'A Splendid Welcome to Mannygram! ✨',
+      html: emailHtml,
     })
     console.log(`[Email] ✅ Welcome email sent to ${to}`)
   } catch (error: any) {
