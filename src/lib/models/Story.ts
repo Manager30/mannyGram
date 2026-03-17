@@ -73,7 +73,7 @@ const StorySchema = new Schema<IStory>(
     },
     duration: {
       type: Number,
-      default: function () {
+      default: function (this: any) {
         return this.mediaType === 'video' ? 15 : 5
       },
       min: [1, 'Duration must be at least 1 second'],
@@ -165,30 +165,14 @@ const StorySchema = new Schema<IStory>(
       default: function () {
         return new Date(Date.now() + 24 * 60 * 60 * 1000)
       },
-      index: true,
       required: true
     },
     analytics: {
-      impressions: {
-        type: Number,
-        default: 0
-      },
-      reach: {
-        type: Number,
-        default: 0
-      },
-      exits: {
-        type: Number,
-        default: 0
-      },
-      replies: {
-        type: Number,
-        default: 0
-      },
-      shares: {
-        type: Number,
-        default: 0
-      }
+      impressions: { type: Number, default: 0 },
+      reach: { type: Number, default: 0 },
+      exits: { type: Number, default: 0 },
+      replies: { type: Number, default: 0 },
+      shares: { type: Number, default: 0 }
     },
     metadata: {
       deviceType: String,
@@ -213,7 +197,7 @@ const StorySchema = new Schema<IStory>(
   }
 )
 
-// Indexes
+// Indexes — only define here, not in field definition to avoid duplicates
 StorySchema.index({ userId: 1, createdAt: -1 })
 StorySchema.index({ userId: 1, isActive: 1, expiresAt: 1 })
 StorySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
@@ -224,11 +208,9 @@ StorySchema.index({ createdAt: -1 })
 StorySchema.virtual('viewCount').get(function () {
   return this.views?.length || 0
 })
-
 StorySchema.virtual('likeCount').get(function () {
   return this.likes?.length || 0
 })
-
 StorySchema.virtual('replyCount').get(function () {
   return this.replies?.length || 0
 })
@@ -237,28 +219,23 @@ StorySchema.virtual('replyCount').get(function () {
 StorySchema.methods.hasUserViewed = function (userId: any) {
   return this.views?.some((view: any) => view.userId?.toString() === userId.toString())
 }
-
 StorySchema.methods.hasUserLiked = function (userId: any) {
   return this.likes?.some((likeUserId: any) => likeUserId.toString() === userId.toString())
 }
-
 StorySchema.methods.addView = async function (userId: any) {
   if (this.userId.toString() === userId.toString()) return this
   if (this.hasUserViewed(userId)) return this
-
   this.views.push({ userId, viewedAt: new Date() })
   this.analytics.impressions = (this.analytics.impressions || 0) + 1
   this.analytics.reach = this.views.length
   return await this.save()
 }
-
 StorySchema.methods.toggleLike = async function (userId: any) {
   const index = this.likes.findIndex((l: any) => l.toString() === userId.toString())
   if (index > -1) this.likes.splice(index, 1)
   else this.likes.push(userId)
   return await this.save()
 }
-
 StorySchema.methods.addReply = async function (userId: any, message: string) {
   this.replies.push({ userId, message, createdAt: new Date(), isRead: false })
   this.analytics.replies = (this.analytics.replies || 0) + 1
@@ -272,25 +249,10 @@ StorySchema.statics.getActiveStoriesForUser = async function (userId: any) {
     isActive: true,
     expiresAt: { $gt: new Date() },
     deletedAt: null
-  })
-    .sort({ createdAt: 1 })
-    .lean()
+  }).sort({ createdAt: 1 }).lean()
 }
 
-StorySchema.statics.getStoriesFeed = async function (currentUserId: any, followingUserIds: any[]) {
-  const userIds = [currentUserId, ...(followingUserIds || [])]
-  return await this.find({
-    userId: { $in: userIds },
-    isActive: true,
-    expiresAt: { $gt: new Date() },
-    deletedAt: null
-  })
-    .populate('userId', 'username name avatar _id')
-    .sort({ userId: 1, createdAt: 1 })
-    .lean()
-}
-
-// Hooks
+// ✅ FIXED pre-save hooks — isModified is a function, must be called with ()
 StorySchema.pre('save', function (next: any) {
   if (this.isNew && !this.expiresAt) {
     this.expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
@@ -299,7 +261,8 @@ StorySchema.pre('save', function (next: any) {
 })
 
 StorySchema.pre('save', function (next: any) {
-  if (this.isModified && this.views) {
+  // ✅ Fixed: was "this.isModified" (value) — must be "this.isModified()" (function call)
+  if (this.isModified('views') && this.views) {
     this.analytics.reach = this.views.length
   }
   next()

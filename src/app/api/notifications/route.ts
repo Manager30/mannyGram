@@ -1,26 +1,45 @@
 ﻿import { NextResponse } from 'next/server'
-import { auth } from '@/auth'
 import connectDB from '@/lib/mongodb'
+import { auth } from '@/auth'
+
+export const dynamic = 'force-dynamic'
 
 export async function GET() {
   try {
     const session = await auth()
-    if (!session?.user) return NextResponse.json({ notifications: [] })
-    const currentUserId = (session.user as any).id || (session.user as any)._id
-    if (!currentUserId) return NextResponse.json({ notifications: [] })
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     await connectDB()
+
+    const User = (await import('@/lib/models/User')).default
+    const currentUser = await User.findOne({ email: session.user.email }).select('_id')
+    if (!currentUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    }
+
+    let notifications: any[] = []
     try {
       const Notification = (await import('@/lib/models/Notification')).default
-      const notifications = await Notification.find({ recipient: currentUserId })
-        .populate('sender', 'name username avatar')
+      notifications = await Notification.find({ recipient: currentUser._id })
+        .populate('sender', 'name username avatar')  // ✅ uses 'sender' not 'from'
         .sort({ createdAt: -1 })
         .limit(50)
         .lean()
-      return NextResponse.json({ notifications })
     } catch {
-      return NextResponse.json({ notifications: [] })
+      notifications = []
     }
+
+    const unreadCount = notifications.filter((n: any) => !n.read).length  // ✅ uses 'read' not 'isRead'
+
+    return NextResponse.json({
+      success: true,
+      notifications,
+      unreadCount
+    })
   } catch (error: any) {
-    return NextResponse.json({ notifications: [] })
+    console.error('Notifications error:', error)
+    return NextResponse.json({ error: 'Failed to fetch notifications' }, { status: 500 })
   }
 }

@@ -1,6 +1,5 @@
-'use client'
-
-import { createContext, useContext, useState, useEffect } from 'react'
+﻿'use client'
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { signIn, signOut, useSession } from 'next-auth/react'
 
@@ -22,61 +21,37 @@ interface AuthContextType {
   loginWithGoogle: () => Promise<void>
 }
 
-const defaultAuthContext: AuthContextType = {
+const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
-  login: async () => { throw new Error('AuthProvider not loaded') },
-  signup: async () => { throw new Error('AuthProvider not loaded') },
-  logout: async () => { throw new Error('AuthProvider not loaded') },
-  loginWithGoogle: async () => { throw new Error('AuthProvider not loaded') },
-}
+  login: async () => {},
+  signup: async () => {},
+  logout: async () => {},
+  loginWithGoogle: async () => {},
+})
 
-const AuthContext = createContext<AuthContextType>(defaultAuthContext)
-
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const router = useRouter()
-  const sessionHook = useSession()
-  const session = sessionHook?.data
-  const status = (sessionHook as any)?.status
+  const { data: session, status } = useSession()
 
   useEffect(() => {
-    if (status === 'loading') {
-      setLoading(true)
-      return
-    }
-
+    if (status === 'loading') return
     if (session?.user) {
       setUser({
-        id: (session.user as any).id,
+        id: (session.user as any).id || '',
         name: session.user.name || '',
-        username: (session.user as any).username || '',
+        username: (session.user as any).username || session.user.email?.split('@')[0] || '',
         email: session.user.email || '',
         avatar: session.user.image || '',
+        bio: (session.user as any).bio || '',
       })
-      setLoading(false)
     } else {
-      checkAuth()
-    }
-  }, [session, status])
-
-  const checkAuth = async () => {
-    try {
-      const res = await fetch('/api/auth/me')
-      if (res.ok) {
-        const data = await res.json()
-        setUser(data.user)
-      } else {
-        setUser(null)
-      }
-    } catch (error) {
-      console.error('Auth check failed:', error)
       setUser(null)
-    } finally {
-      setLoading(false)
     }
-  }
+    setLoading(false)
+  }, [session, status])
 
   const login = async (email: string, password: string) => {
     const result = await signIn('credentials', {
@@ -84,35 +59,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password,
       redirect: false,
     })
-
     if (result?.error) {
-      throw new Error(result.error)
+      throw new Error('Invalid email or password')
     }
-
-    if (result?.ok) {
-      window.location.href = '/'
-    }
+    router.push('/')
+    router.refresh()
   }
 
   const signup = async (name: string, username: string, email: string, password: string) => {
-    const res = await fetch('/api/auth/signup', {
+    const res = await fetch('/api/users/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, username, email, password })
+      body: JSON.stringify({ name, username, email, password }),
     })
-
     const data = await res.json()
+    if (!res.ok) throw new Error(data.error || 'Registration failed')
 
-    if (!res.ok) {
-      throw new Error(data.error || 'Signup failed')
-    }
-
-    await login(email, password)
+    // Auto sign in after registration
+    const result = await signIn('credentials', { email, password, redirect: false })
+    if (result?.error) throw new Error('Signed up but login failed — try logging in manually')
+    router.push('/')
+    router.refresh()
   }
 
   const logout = async () => {
     await signOut({ redirect: false })
-    await fetch('/api/auth/logout', { method: 'POST' })
     setUser(null)
     router.push('/login')
   }
@@ -128,10 +99,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-export const useAuth = () => {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider')
-  }
-  return context
+export function useAuth() {
+  return useContext(AuthContext)
 }

@@ -15,6 +15,7 @@ export type ClientToServerEvents = {
   'typing': (data: { recipientId: string; isTyping: boolean }) => void
 }
 
+
 let io: SocketIOServer<ClientToServerEvents, ServerToClientEvents> | null = null
 
 export function initializeSocket(httpServer: HTTPServer) {

@@ -8,17 +8,15 @@ export async function GET() {
     node_env: process.env.NODE_ENV,
   }
 
-  
-
   try {
-    const { v2 as cloudinary } = await import('cloudinary')
+    const cloudinaryModule = await import('cloudinary')
+    const cloudinary = cloudinaryModule.v2
     cloudinary.config({
       cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
       api_key: process.env.CLOUDINARY_API_KEY,
       api_secret: process.env.CLOUDINARY_API_SECRET,
     })
 
-    // Try ping
     const ping = await cloudinary.api.ping()
     return NextResponse.json({ success: true, config, ping })
   } catch (error: any) {
@@ -26,9 +24,7 @@ export async function GET() {
       success: false,
       config,
       error: error.message,
-      error_name: error.name,
       http_code: error.http_code,
-      full_error: JSON.stringify(error)
-    }, { status: 200 }) // return 200 so we can read it
+    }, { status: 200 })
   }
 }

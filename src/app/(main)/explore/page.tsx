@@ -1,15 +1,11 @@
-'use client'
-
-export const dynamic = 'force-dynamic'
-
-
+﻿'use client'
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Search, Users, Loader2, CheckCircle2, ArrowRight,
   Zap, Flame, Globe, ArrowLeft, Trophy, Film, Newspaper,
-  ExternalLink, RefreshCw
+  RefreshCw, Wifi
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
@@ -26,10 +22,9 @@ export default function ExplorePage() {
   const [followingUsers, setFollowingUsers] = useState<Set<string>>(new Set())
   const [globalTrends, setGlobalTrends] = useState<any[]>([])
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date())
+  const [sportsLastUpdated, setSportsLastUpdated] = useState<string>('')
 
   const safeJson = async (res: Response) => {
-    const ct = res.headers.get('content-type') || ''
-    if (!ct.includes('application/json')) return null
     try { return await res.json() } catch { return null }
   }
 
@@ -38,7 +33,7 @@ export default function ExplorePage() {
       const res = await fetch('/api/trending/global')
       const data = await safeJson(res)
       if (data?.trends) setGlobalTrends(data.trends)
-    } catch (e) { console.error('Trends error:', e) }
+    } catch {}
   }, [])
 
   const loadNews = useCallback(async () => {
@@ -46,7 +41,7 @@ export default function ExplorePage() {
       const res = await fetch('/api/news/feed?category=general')
       const data = await safeJson(res)
       if (data?.articles) setNewsArticles(data.articles)
-    } catch (e) { console.error('News error:', e) }
+    } catch {}
   }, [])
 
   const loadEntertainment = useCallback(async () => {
@@ -54,15 +49,19 @@ export default function ExplorePage() {
       const res = await fetch('/api/news/feed?category=entertainment')
       const data = await safeJson(res)
       if (data?.articles) setEntArticles(data.articles)
-    } catch (e) { console.error('Entertainment error:', e) }
+    } catch {}
   }, [])
 
   const loadSports = useCallback(async () => {
     try {
-      const res = await fetch('/api/sports/scores')
+      // Use the ESPN route with all sports
+      const res = await fetch('/api/sports/espn?sport=all')
       const data = await safeJson(res)
-      if (data?.scores) setSportsScores(data.scores)
-    } catch (e) { console.error('Sports error:', e) }
+      if (data?.scores) {
+        setSportsScores(data.scores)
+        setSportsLastUpdated(data.updatedAt || '')
+      }
+    } catch {}
   }, [])
 
   const loadUsers = useCallback(async () => {
@@ -70,24 +69,25 @@ export default function ExplorePage() {
       const res = await fetch('/api/users/suggestions')
       const data = await safeJson(res)
       if (data?.users) setSuggestedUsers(data.users)
-    } catch (e) { console.error('Users error:', e) }
+    } catch {}
   }, [])
 
   useEffect(() => {
     const loadAll = async () => {
       setLoading(true)
-      await Promise.all([
-        loadGlobalTrends(),
-        loadNews(),
-        loadEntertainment(),
-        loadSports(),
-        loadUsers()
-      ])
+      await Promise.all([loadGlobalTrends(), loadNews(), loadEntertainment(), loadSports(), loadUsers()])
       setLoading(false)
       setLastUpdated(new Date())
     }
     loadAll()
   }, [])
+
+  // Auto-refresh sports every 60s when on sports tab
+  useEffect(() => {
+    if (activeTab !== 'sports') return
+    const interval = setInterval(loadSports, 60000)
+    return () => clearInterval(interval)
+  }, [activeTab, loadSports])
 
   useEffect(() => {
     setLoading(true)
@@ -107,19 +107,10 @@ export default function ExplorePage() {
       const data = await safeJson(res)
       if (data?.success) {
         const updated = new Set(followingUsers)
-        if (data.isFollowing) {
-          updated.add(userId)
-        } else {
-          updated.delete(userId)
-        }
+        data.isFollowing ? updated.add(userId) : updated.delete(userId)
         setFollowingUsers(updated)
-        setSuggestedUsers(prev => prev.map(u =>
-          u._id === userId
-            ? { ...u, followers: Array(data.followersCount || 0).fill('') }
-            : u
-        ))
       }
-    } catch (e) { console.error('Follow error:', e) }
+    } catch {}
   }
 
   const handleSearch = () => {
@@ -138,11 +129,17 @@ export default function ExplorePage() {
     <div className="min-h-screen bg-[#020202] text-white pb-24">
       <div className="max-w-3xl mx-auto">
 
+        {/* ── STICKY HEADER ── */}
         <div className="sticky top-0 z-50 bg-[#020202]/90 backdrop-blur-2xl border-b border-white/5 p-4 md:p-6">
           <div className="flex items-center gap-4 mb-4">
-            <button onClick={() => router.push('/')} className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition">
+            {/* ✅ BACK BUTTON */}
+            <button
+              onClick={() => router.back()}
+              className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all active:scale-95"
+            >
               <ArrowLeft size={20} />
             </button>
+
             <div className="flex-1">
               <h1 className="text-3xl md:text-4xl font-black italic tracking-tighter bg-gradient-to-r from-white via-purple-400 to-pink-500 bg-clip-text text-transparent">
                 EXPLORE
@@ -150,10 +147,11 @@ export default function ExplorePage() {
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
                 <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
-                  Live Â· Updated {formatDistanceToNow(lastUpdated, { addSuffix: true })}
+                  Live · Updated {formatDistanceToNow(lastUpdated, { addSuffix: true })}
                 </p>
               </div>
             </div>
+
             <button
               onClick={async () => {
                 setLoading(true)
@@ -161,23 +159,14 @@ export default function ExplorePage() {
                 setLastUpdated(new Date())
                 setLoading(false)
               }}
-              className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition"
+              className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition active:scale-95"
             >
               <RefreshCw size={18} className={loading ? 'animate-spin text-purple-400' : 'text-gray-400'} />
             </button>
           </div>
 
-          <motion.button
-            whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-            onClick={() => router.push('/reels')}
-            className="w-full mb-4 flex items-center justify-center gap-3 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 font-black shadow-[0_0_30px_rgba(236,72,153,0.3)] transition-all"
-          >
-            <Film size={20} />
-            <span>Watch Reels</span>
-            <span className="ml-auto bg-white/20 px-2 py-0.5 rounded-full text-xs">New</span>
-          </motion.button>
-
-          <div className="relative group mb-4">
+          {/* Search */}
+          <div className="relative mb-4">
             <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600" />
             <input
               type="text"
@@ -189,6 +178,7 @@ export default function ExplorePage() {
             />
           </div>
 
+          {/* Tabs */}
           <div className="flex gap-2 overflow-x-auto no-scrollbar">
             {tabs.map(tab => (
               <button
@@ -217,29 +207,21 @@ export default function ExplorePage() {
           {!loading && (
             <AnimatePresence mode="wait">
 
+              {/* TRENDING */}
               {activeTab === 'trending' && (
                 <motion.div key="trending" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
-                  <div className="p-4 bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-white/10 rounded-2xl mb-4">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Globe className="text-purple-400" size={18} />
-                      <span className="font-black">ðŸŒ Trending Worldwide</span>
-                    </div>
-                    <p className="text-xs text-gray-500">Real-time topics Â· Refreshes every 5 minutes</p>
-                  </div>
                   {globalTrends.length === 0 ? (
                     <p className="text-center py-10 text-gray-500">No trends available</p>
                   ) : (
                     globalTrends.map((trend, i) => (
                       <motion.button
                         key={trend.id}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
+                        initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.04 }}
                         onClick={() => trend.url ? window.open(trend.url, '_blank') : router.push(`/search?q=${encodeURIComponent(trend.topic)}`)}
                         className="w-full relative group overflow-hidden bg-[#0d0d0d] border border-white/5 rounded-2xl p-5 text-left hover:border-white/20 transition-all"
                       >
-                        <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${trend.color} opacity-5 blur-2xl group-hover:opacity-20 transition-opacity`} />
-                        <div className="relative flex items-start gap-3">
+                        <div className="flex items-start gap-3">
                           <span className="text-2xl mt-0.5">{trend.icon}</span>
                           <div className="flex-1">
                             <div className="flex items-center justify-between mb-1">
@@ -263,19 +245,18 @@ export default function ExplorePage() {
                 </motion.div>
               )}
 
+              {/* NEWS */}
               {activeTab === 'news' && (
                 <motion.div key="news" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
                   {newsArticles.length === 0 ? (
                     <p className="text-center py-10 text-gray-500">Loading news...</p>
                   ) : (
                     newsArticles.map((article, i) => (
-                      <motion.a
-                        key={article.id}
+                      <motion.a key={article.id}
                         href={article.url !== '#' ? article.url : undefined}
                         target={article.url !== '#' ? '_blank' : undefined}
                         rel="noopener noreferrer"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
+                        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.05 }}
                         className="block group bg-[#0d0d0d] border border-white/5 rounded-2xl overflow-hidden hover:border-white/20 transition-all cursor-pointer"
                       >
@@ -287,7 +268,7 @@ export default function ExplorePage() {
                         <div className="p-4">
                           <div className="flex items-center gap-2 mb-2">
                             <span className="text-xs font-black text-purple-400 uppercase tracking-wider">{article.source}</span>
-                            <span className="text-xs text-gray-600">Â· {formatDistanceToNow(new Date(article.publishedAt), { addSuffix: true })}</span>
+                            <span className="text-xs text-gray-600">· {formatDistanceToNow(new Date(article.publishedAt), { addSuffix: true })}</span>
                           </div>
                           <h3 className="font-black text-sm md:text-base mb-1 group-hover:text-purple-400 transition-colors line-clamp-2">{article.title}</h3>
                           <p className="text-xs text-gray-400 line-clamp-2">{article.description}</p>
@@ -298,69 +279,118 @@ export default function ExplorePage() {
                 </motion.div>
               )}
 
+              {/* ✅ SPORTS — Real ESPN Live Scores */}
               {activeTab === 'sports' && (
                 <motion.div key="sports" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
+                  {/* Live indicator */}
+                  <div className="flex items-center justify-between px-1 mb-2">
+                    <div className="flex items-center gap-2">
+                      <Wifi size={14} className="text-green-400" />
+                      <span className="text-xs font-bold text-green-400">ESPN Live Scores</span>
+                    </div>
+                    <button onClick={loadSports} className="text-[10px] text-gray-500 hover:text-white flex items-center gap-1">
+                      <RefreshCw size={10} /> Refresh
+                    </button>
+                  </div>
+
                   {sportsScores.length === 0 ? (
-                    <p className="text-center py-10 text-gray-500">Loading scores...</p>
+                    <div className="text-center py-16 flex flex-col items-center gap-3">
+                      <Trophy size={40} className="text-gray-700" />
+                      <p className="text-gray-500 font-semibold">No live scores right now</p>
+                      <p className="text-gray-600 text-xs">Check back when games are in progress</p>
+                    </div>
                   ) : (
-                    sportsScores.map((score, i) => (
-                      <motion.div
-                        key={score.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.05 }}
-                        className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-5 hover:border-white/20 transition-all"
-                      >
-                        <div className="flex items-center justify-between mb-4">
-                          <span className="text-xs font-black text-gray-500 uppercase tracking-wider">{score.competition}</span>
-                          <span className={`px-3 py-1 rounded-full text-xs font-black uppercase ${
-                            score.isLive || score.status?.includes('Live') || score.status?.includes('âš¡')
-                              ? 'bg-red-500/20 text-red-400'
-                              : score.status === 'Final'
-                              ? 'bg-gray-500/20 text-gray-400'
-                              : 'bg-blue-500/20 text-blue-400'
-                          }`}>
-                            {score.status}
-                          </span>
-                        </div>
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              {score.homeLogo && <img src={score.homeLogo} className="w-7 h-7 object-contain" alt="" />}
-                              <span className="font-bold">{score.homeTeam}</span>
+                    <>
+                      {/* Group by league */}
+                      {['NBA', 'NFL', 'Premier League'].map(league => {
+                        const games = sportsScores.filter(s => s.league === league)
+                        if (!games.length) return null
+                        return (
+                          <div key={league}>
+                            <div className="flex items-center gap-2 mb-2 px-1">
+                              <span className="text-xs font-black text-gray-500 uppercase tracking-widest">{league}</span>
+                              <div className="flex-1 h-px bg-white/5" />
                             </div>
-                            <span className="text-3xl font-black">{score.homeScore}</span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              {score.awayLogo && <img src={score.awayLogo} className="w-7 h-7 object-contain" alt="" />}
-                              <span className="font-bold">{score.awayTeam}</span>
+                            <div className="space-y-2">
+                              {games.map((score, i) => (
+                                <motion.div
+                                  key={score.id}
+                                  initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                                  transition={{ delay: i * 0.04 }}
+                                  className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-4 hover:border-white/15 transition-all"
+                                >
+                                  {/* Status badge */}
+                                  <div className="flex items-center justify-between mb-3">
+                                    <span className="text-[10px] text-gray-600 uppercase tracking-wider">{score.venue || score.competition}</span>
+                                    <div className="flex items-center gap-1.5">
+                                      {score.isLive && (
+                                        <span className="flex h-1.5 w-1.5">
+                                          <span className="animate-ping absolute inline-flex h-1.5 w-1.5 rounded-full bg-red-400 opacity-75" />
+                                          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-500" />
+                                        </span>
+                                      )}
+                                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                        score.isLive ? 'bg-red-500/20 text-red-400' :
+                                        score.isFinal ? 'bg-gray-500/20 text-gray-400' :
+                                        'bg-blue-500/20 text-blue-400'
+                                      }`}>
+                                        {score.isLive && score.clock ? score.clock : score.status}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Teams */}
+                                  <div className="space-y-2.5">
+                                    {[
+                                      { team: score.homeTeam, logo: score.homeLogo, score: score.homeScore },
+                                      { team: score.awayTeam, logo: score.awayLogo, score: score.awayScore }
+                                    ].map(({ team, logo, score: s }, idx) => (
+                                      <div key={idx} className="flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                          {logo ? (
+                                            <img src={logo} alt={team} className="w-8 h-8 object-contain" />
+                                          ) : (
+                                            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs font-black">
+                                              {team?.[0]}
+                                            </div>
+                                          )}
+                                          <span className="font-bold text-sm">{team}</span>
+                                        </div>
+                                        <span className={`text-2xl font-black tabular-nums ${s === '-' ? 'text-gray-600' : ''}`}>
+                                          {s}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  {score.isLive && score.period && (
+                                    <div className="mt-2 pt-2 border-t border-white/5 text-center text-[10px] text-gray-500 font-bold uppercase tracking-wider">
+                                      {score.period}
+                                    </div>
+                                  )}
+                                </motion.div>
+                              ))}
                             </div>
-                            <span className="text-3xl font-black">{score.awayScore}</span>
                           </div>
-                        </div>
-                        {score.minute && (
-                          <div className="mt-3 pt-3 border-t border-white/5 text-center text-xs text-gray-500 font-bold">{score.minute}</div>
-                        )}
-                      </motion.div>
-                    ))
+                        )
+                      })}
+                    </>
                   )}
                 </motion.div>
               )}
 
+              {/* ENTERTAINMENT */}
               {activeTab === 'entertainment' && (
                 <motion.div key="entertainment" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
                   {entArticles.length === 0 ? (
                     <p className="text-center py-10 text-gray-500">Loading entertainment...</p>
                   ) : (
                     entArticles.map((article, i) => (
-                      <motion.a
-                        key={article.id}
+                      <motion.a key={article.id}
                         href={article.url !== '#' ? article.url : undefined}
                         target={article.url !== '#' ? '_blank' : undefined}
                         rel="noopener noreferrer"
-                        initial={{ opacity: 0, scale: 0.97 }}
-                        animate={{ opacity: 1, scale: 1 }}
+                        initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: i * 0.05 }}
                         className="block group bg-gradient-to-br from-pink-500/10 to-purple-500/10 border border-white/10 rounded-2xl overflow-hidden hover:border-white/20 transition-all cursor-pointer"
                       >
@@ -373,7 +403,7 @@ export default function ExplorePage() {
                           <div className="flex items-center gap-2 mb-2">
                             <Film size={14} className="text-pink-400" />
                             <span className="text-xs font-black text-pink-400 uppercase tracking-wider">{article.source}</span>
-                            <span className="text-xs text-gray-600">Â· {formatDistanceToNow(new Date(article.publishedAt), { addSuffix: true })}</span>
+                            <span className="text-xs text-gray-600">· {formatDistanceToNow(new Date(article.publishedAt), { addSuffix: true })}</span>
                           </div>
                           <h3 className="font-black text-sm md:text-base mb-1 group-hover:text-pink-400 transition-colors line-clamp-2">{article.title}</h3>
                           <p className="text-xs text-gray-400 line-clamp-2">{article.description}</p>
@@ -384,21 +414,26 @@ export default function ExplorePage() {
                 </motion.div>
               )}
 
+              {/* USERS */}
               {activeTab === 'users' && (
                 <motion.div key="users" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
                   {suggestedUsers.length === 0 ? (
                     <p className="text-center py-10 text-gray-500">No users found</p>
                   ) : (
                     suggestedUsers.map((user, i) => (
-                      <motion.div
-                        key={user._id}
-                        initial={{ opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
+                      <motion.div key={user._id}
+                        initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.04 }}
                         className="flex items-center gap-4 p-4 bg-white/[0.03] border border-white/5 rounded-2xl hover:bg-white/[0.05] hover:border-white/10 transition-all"
                       >
-                        <button onClick={() => router.push(`/profile/${user._id}`)} className="hover:scale-110 transition-transform">
-                          <img src={user.avatar} alt={user.name} className="w-14 h-14 rounded-full object-cover border-2 border-white/10" />
+                        <button onClick={() => router.push(`/profile/${user._id}`)} className="hover:scale-110 transition-transform flex-shrink-0">
+                          {user.avatar ? (
+                            <img src={user.avatar} alt={user.name} className="w-14 h-14 rounded-full object-cover border-2 border-white/10" />
+                          ) : (
+                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center font-black text-lg">
+                              {user.name?.[0]?.toUpperCase()}
+                            </div>
+                          )}
                         </button>
                         <div className="flex-1 min-w-0">
                           <button onClick={() => router.push(`/profile/${user._id}`)} className="flex items-center gap-1.5 hover:underline mb-0.5">
@@ -444,4 +479,3 @@ export default function ExplorePage() {
     </div>
   )
 }
-

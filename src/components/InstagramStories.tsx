@@ -2,8 +2,23 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Sparkles, Camera, Loader2, X, Heart, Send, Volume2, VolumeX, Pause, Play, Eye, ChevronLeft, ChevronRight, ImageIcon } from 'lucide-react'
-import Image from 'next/image'
+import {
+  Plus, Sparkles, Camera, Loader2, X, Heart, Send,
+  Volume2, VolumeX, Pause, Play, Eye, ChevronLeft,
+  ChevronRight, ImageIcon
+} from 'lucide-react'
+
+// ─────────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────────
+function getTimeAgo(dateString?: string): string {
+  if (!dateString) return ''
+  const s = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000)
+  if (s < 60) return `${s}s`
+  if (s < 3600) return `${Math.floor(s / 60)}m`
+  if (s < 86400) return `${Math.floor(s / 3600)}h`
+  return `${Math.floor(s / 86400)}d`
+}
 
 // ─────────────────────────────────────────────
 // TYPES
@@ -33,6 +48,92 @@ interface StoryGroup {
   stories: StoryData[]
   hasUnviewed: boolean
   latestStoryTime: string
+}
+
+// ─────────────────────────────────────────────
+// STORY CIRCLE
+// ─────────────────────────────────────────────
+function StoryCircle({
+  group,
+  index,
+  isOwn,
+  onClick,
+}: {
+  group: StoryGroup
+  index: number
+  isOwn: boolean
+  onClick: () => void
+}) {
+  const firstStory = group.stories[0]
+  // ✅ Show the story's actual image in the circle, fallback to avatar
+  const previewSrc = firstStory?.thumbnail || firstStory?.mediaUrl || group.user.avatar || ''
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ delay: index * 0.04 }}
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
+      onClick={onClick}
+      className="flex flex-col items-center gap-2.5 flex-shrink-0 cursor-pointer group"
+    >
+      <div className="relative">
+        {/* Gradient ring */}
+        <div className={`absolute -inset-[2px] rounded-full transition-all duration-300 ${
+          group.hasUnviewed
+            ? 'bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] animate-spin-slow'
+            : 'bg-zinc-700'
+        }`} />
+
+        {/* Black gap ring */}
+        <div className="relative w-[68px] h-[68px] rounded-full p-[3px] bg-black">
+          {/* ✅ KEY FIX: overflow-hidden ensures image fills the circle completely */}
+          <div className="w-full h-full rounded-full overflow-hidden bg-zinc-900">
+            {previewSrc ? (
+              <img
+                src={previewSrc}
+                alt={group.user.username}
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                onError={(e) => {
+                  const t = e.target as HTMLImageElement
+                  t.style.display = 'none'
+                  const p = t.parentElement
+                  if (p) {
+                    p.innerHTML = `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-700 to-zinc-900 text-white text-xl font-black">${(group.user.name?.[0] || '?').toUpperCase()}</div>`
+                  }
+                }}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-700 to-zinc-900 text-white text-xl font-black">
+                {group.user.name?.[0]?.toUpperCase() || '?'}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Multi-story badge */}
+        {group.stories.length > 1 && (
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            className="absolute -bottom-1 -right-1 min-w-[20px] h-5 px-1.5 bg-red-500 rounded-full border-2 border-black flex items-center justify-center shadow-lg z-10"
+          >
+            <span className="text-white text-[10px] font-bold">{group.stories.length}</span>
+          </motion.div>
+        )}
+      </div>
+
+      <div className="flex flex-col items-center">
+        <span className="text-[11px] font-bold text-white/80 truncate w-16 text-center tracking-tight">
+          {isOwn ? 'Your story' : group.user.username}
+        </span>
+        <span className="text-[9px] font-medium text-white/30 uppercase tracking-widest group-hover:text-pink-400 transition-colors">
+          {getTimeAgo(group.latestStoryTime || group.stories[0]?.createdAt)}
+        </span>
+      </div>
+    </motion.div>
+  )
 }
 
 // ─────────────────────────────────────────────
@@ -67,7 +168,9 @@ export default function InstagramStories() {
       if (data.success) {
         setStoryGroups(data.storyGroups || [])
         setCurrentUserId(data.currentUserId || '')
-      } else throw new Error(data.error || 'Failed to fetch stories')
+      } else {
+        throw new Error(data.error || 'Failed to fetch stories')
+      }
     } catch (e: any) {
       console.error('Error fetching stories:', e)
       setFetchError(e.message || 'Failed to load stories')
@@ -94,18 +197,19 @@ export default function InstagramStories() {
     return (
       <div className="border-b border-white/5 bg-black/20 px-6 py-6 text-center">
         <p className="text-red-400 text-sm mb-2">Could not load stories</p>
-        <button onClick={() => fetchStories()} className="text-blue-400 text-sm font-medium hover:underline">Try again</button>
+        <button onClick={() => fetchStories()} className="text-blue-400 text-sm font-medium hover:underline">
+          Try again
+        </button>
       </div>
     )
   }
 
   return (
     <>
-      {/* ── STORIES BAR ── */}
       <div className="relative bg-black/40 backdrop-blur-xl border-b border-white/5 py-5 px-4">
         <div className="flex gap-4 overflow-x-auto scrollbar-hide items-start pb-1">
 
-          {/* YOUR STORY */}
+          {/* YOUR STORY BUTTON */}
           <motion.div
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
@@ -128,61 +232,16 @@ export default function InstagramStories() {
             <span className="text-[11px] font-bold text-white/80 tracking-tight">Your Story</span>
           </motion.div>
 
-          {/* USER STORIES */}
-          {storyGroups.map((group, index) => {
-            const isOwnStory = group.user._id === currentUserId
-            return (
-              <motion.div
-                key={`${group.user._id}-${index}`}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.04 }}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setSelectedGroupIndex(index)}
-                className="flex flex-col items-center gap-2.5 flex-shrink-0 cursor-pointer group"
-              >
-                <div className="relative">
-                  <div className={`absolute -inset-[2px] rounded-full transition-all duration-300 ${
-                    group.hasUnviewed
-                      ? 'bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] animate-spin-slow'
-                      : 'bg-zinc-700'
-                  }`} />
-                  <div className="relative w-[68px] h-[68px] rounded-full p-[3px] bg-black">
-                    <div className="w-full h-full rounded-full bg-zinc-900 border-2 border-black overflow-hidden flex items-center justify-center">
-                      {group.user.avatar ? (
-                        <Image
-                          src={group.user.avatar}
-                          alt={group.user.username}
-                          width={68} height={68}
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                          priority={index < 5}
-                        />
-                      ) : (
-                        <span className="text-xl font-black text-white/40 group-hover:text-white transition-colors">
-                          {group.user.name?.[0]?.toUpperCase() || '?'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {group.stories.length > 1 && (
-                    <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
-                      className="absolute -bottom-1 -right-1 min-w-[20px] h-5 px-1.5 bg-red-500 rounded-full border-2 border-black flex items-center justify-center shadow-lg">
-                      <span className="text-white text-[10px] font-bold">{group.stories.length}</span>
-                    </motion.div>
-                  )}
-                </div>
-                <div className="flex flex-col items-center">
-                  <span className="text-[11px] font-bold text-white/80 truncate w-16 text-center tracking-tight">
-                    {isOwnStory ? 'Your story' : group.user.username}
-                  </span>
-                  <span className="text-[9px] font-medium text-white/30 uppercase tracking-widest group-hover:text-pink-400 transition-colors">
-                    {getTimeAgo(group.latestStoryTime || group.stories[0]?.createdAt)}
-                  </span>
-                </div>
-              </motion.div>
-            )
-          })}
+          {/* STORY CIRCLES */}
+          {storyGroups.map((group, index) => (
+            <StoryCircle
+              key={`${group.user._id}-${index}`}
+              group={group}
+              index={index}
+              isOwn={group.user._id === currentUserId}
+              onClick={() => setSelectedGroupIndex(index)}
+            />
+          ))}
 
           {storyGroups.length === 0 && (
             <div className="flex items-center self-center text-xs text-white/20 italic pl-2">
@@ -192,7 +251,6 @@ export default function InstagramStories() {
         </div>
       </div>
 
-      {/* STORY VIEWER */}
       <AnimatePresence>
         {selectedGroupIndex !== null && (
           <StoryViewer
@@ -204,7 +262,6 @@ export default function InstagramStories() {
         )}
       </AnimatePresence>
 
-      {/* CREATE MODAL */}
       <AnimatePresence>
         {showCreateModal && (
           <CreateStoryModal
@@ -242,7 +299,9 @@ function CreateStoryModal({ onClose, onSuccess }: { onClose: () => void; onSucce
     if (!file) return
     setError('')
     if (file.size > 50 * 1024 * 1024) { setError('File too large. Max 50MB'); return }
-    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) { setError('Please select an image or video'); return }
+    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+      setError('Please select an image or video'); return
+    }
     setSelectedFile(file)
     setMediaType(file.type.startsWith('video/') ? 'video' : 'image')
     setPreviewUrl(URL.createObjectURL(file))
@@ -250,7 +309,9 @@ function CreateStoryModal({ onClose, onSuccess }: { onClose: () => void; onSucce
 
   const handleUpload = async () => {
     if (!selectedFile) return
-    setUploading(true); setError(''); setUploadProgress(10)
+    setUploading(true)
+    setError('')
+    setUploadProgress(10)
     try {
       const formData = new FormData()
       formData.append('file', selectedFile)
@@ -334,8 +395,7 @@ function CreateStoryModal({ onClose, onSuccess }: { onClose: () => void; onSucce
             <div className="p-5 space-y-4">
               <div className="relative group">
                 <div className="absolute -inset-[1px] bg-gradient-to-r from-pink-500/30 to-purple-600/30 rounded-2xl blur-sm opacity-0 group-focus-within:opacity-100 transition duration-500" />
-                <textarea
-                  value={caption} onChange={(e) => setCaption(e.target.value)}
+                <textarea value={caption} onChange={(e) => setCaption(e.target.value)}
                   placeholder="Add a caption..." maxLength={500} rows={2} disabled={uploading}
                   className="relative w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-white text-sm placeholder-white/30 resize-none focus:outline-none focus:border-white/20 transition-all disabled:opacity-50"
                 />
@@ -404,8 +464,13 @@ function CreateStoryModal({ onClose, onSuccess }: { onClose: () => void; onSucce
 // ─────────────────────────────────────────────
 // STORY VIEWER
 // ─────────────────────────────────────────────
-function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }: {
-  storyGroups: StoryGroup[]; initialGroupIndex: number; currentUserId: string; onClose: () => void
+function StoryViewer({
+  storyGroups, initialGroupIndex, currentUserId, onClose
+}: {
+  storyGroups: StoryGroup[]
+  initialGroupIndex: number
+  currentUserId: string
+  onClose: () => void
 }) {
   const [currentGroupIndex, setCurrentGroupIndex] = useState(initialGroupIndex)
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0)
@@ -419,6 +484,7 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
   const [showLikeAnim, setShowLikeAnim] = useState(false)
   const [sendingReply, setSendingReply] = useState(false)
   const [replySent, setReplySent] = useState(false)
+  const [imgError, setImgError] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const rafRef = useRef<number | null>(null)
@@ -432,26 +498,36 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
   const isOwnStory = currentGroup?.user._id === currentUserId
   const DURATION = (currentStory?.duration || 5) * 1000
 
+  useEffect(() => { setImgError(false) }, [currentStory?._id])
+
   useEffect(() => {
     if (currentStory && !currentStory.hasViewed && !isOwnStory) {
       fetch(`/api/stories/${currentStory._id}/view`, { method: 'POST' })
-        .then(r => r.json()).then(d => { if (d.viewCount) setViewCount(d.viewCount) }).catch(() => {})
+        .then(r => r.json()).then(d => { if (d.viewCount !== undefined) setViewCount(d.viewCount) }).catch(() => {})
     }
   }, [currentStory?._id])
 
   useEffect(() => {
-    if (currentStory) { setIsLiked(currentStory.isLiked); setLikeCount(currentStory.likeCount); setViewCount(currentStory.viewCount) }
+    if (currentStory) {
+      setIsLiked(currentStory.isLiked)
+      setLikeCount(currentStory.likeCount)
+      setViewCount(currentStory.viewCount)
+    }
   }, [currentStory?._id])
 
   const handleNext = useCallback(() => {
-    if (currentStoryIndex < currentGroup.stories.length - 1) { setCurrentStoryIndex(p => p + 1); setProgress(0); startRef.current = null }
-    else if (currentGroupIndex < storyGroups.length - 1) { setCurrentGroupIndex(p => p + 1); setCurrentStoryIndex(0); setProgress(0); startRef.current = null }
-    else onClose()
+    if (!currentGroup) return
+    if (currentStoryIndex < currentGroup.stories.length - 1) {
+      setCurrentStoryIndex(p => p + 1); setProgress(0); startRef.current = null
+    } else if (currentGroupIndex < storyGroups.length - 1) {
+      setCurrentGroupIndex(p => p + 1); setCurrentStoryIndex(0); setProgress(0); startRef.current = null
+    } else { onClose() }
   }, [currentGroupIndex, currentStoryIndex, currentGroup, storyGroups.length, onClose])
 
   const handlePrevious = useCallback(() => {
-    if (currentStoryIndex > 0) { setCurrentStoryIndex(p => p - 1); setProgress(0); startRef.current = null }
-    else if (currentGroupIndex > 0) {
+    if (currentStoryIndex > 0) {
+      setCurrentStoryIndex(p => p - 1); setProgress(0); startRef.current = null
+    } else if (currentGroupIndex > 0) {
       const prev = storyGroups[currentGroupIndex - 1]
       setCurrentGroupIndex(p => p - 1); setCurrentStoryIndex(prev.stories.length - 1); setProgress(0); startRef.current = null
     }
@@ -477,7 +553,10 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
 
   useEffect(() => {
     const v = videoRef.current
-    if (v && currentStory?.mediaType === 'video') { v.currentTime = 0; v.muted = isMuted; if (!isPaused) v.play().catch(() => {}) }
+    if (v && currentStory?.mediaType === 'video') {
+      v.currentTime = 0; v.muted = isMuted
+      if (!isPaused) v.play().catch(() => {})
+    }
   }, [currentStory?._id])
 
   useEffect(() => {
@@ -503,7 +582,7 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
   }
 
   const handleLike = async () => {
-    if (isOwnStory) return
+    if (isOwnStory || !currentStory) return
     const newLiked = !isLiked
     setIsLiked(newLiked); setLikeCount(c => newLiked ? c + 1 : c - 1)
     setShowLikeAnim(true); setTimeout(() => setShowLikeAnim(false), 800)
@@ -514,7 +593,7 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
   }
 
   const handleReply = async () => {
-    if (!replyText.trim() || isOwnStory || sendingReply) return
+    if (!replyText.trim() || isOwnStory || sendingReply || !currentStory) return
     setSendingReply(true)
     try {
       await fetch('/api/messages/send', {
@@ -523,7 +602,7 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
       })
       setReplySent(true); setReplyText('')
       setTimeout(() => { setReplySent(false); setIsPaused(false) }, 2000)
-    } catch { } finally { setSendingReply(false) }
+    } catch {} finally { setSendingReply(false) }
   }
 
   if (!currentGroup || !currentStory) return null
@@ -537,10 +616,11 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
     >
       {/* Ambient glow */}
       <div className="absolute inset-0 opacity-25 blur-[100px] saturate-150 pointer-events-none transition-all duration-1000">
-        {currentStory.mediaType === 'image' && <img src={currentStory.mediaUrl} alt="" className="w-full h-full object-cover" />}
+        {currentStory.mediaType === 'image' && !imgError && (
+          <img src={currentStory.mediaUrl} alt="" className="w-full h-full object-cover" />
+        )}
       </div>
 
-      {/* Desktop arrows */}
       {(currentGroupIndex > 0 || currentStoryIndex > 0) && (
         <button onClick={handlePrevious} className="absolute left-4 z-50 p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white hidden md:flex">
           <ChevronLeft size={22} />
@@ -552,25 +632,23 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
         </button>
       )}
 
-      {/* Card */}
       <div className="relative w-full h-full md:h-[92vh] md:max-w-[420px] md:rounded-3xl overflow-hidden bg-zinc-950 flex flex-col shadow-[0_0_80px_rgba(0,0,0,0.8)]">
 
-        {/* TOP overlay */}
+        {/* TOP OVERLAY */}
         <div className="absolute top-0 left-0 right-0 z-40 px-3 pt-3 pb-10 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none">
-          {/* Progress bars */}
           <div className="flex gap-1.5 mb-4">
             {currentGroup.stories.map((s, idx) => (
               <div key={s._id} className="flex-1 h-[3px] bg-white/20 rounded-full overflow-hidden">
-                <div className="h-full bg-white rounded-full"
+                <div className="h-full bg-white rounded-full transition-none"
                   style={{ width: idx === currentStoryIndex ? `${progress}%` : idx < currentStoryIndex ? '100%' : '0%' }} />
               </div>
             ))}
           </div>
-          {/* User row */}
+
           <div className="flex items-center justify-between pointer-events-auto">
             <div className="flex items-center gap-2.5">
               <div className="relative w-9 h-9 rounded-full p-[2px] bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 flex-shrink-0">
-                <div className="w-full h-full rounded-full bg-black p-0.5">
+                <div className="w-full h-full rounded-full bg-black p-0.5 overflow-hidden">
                   {currentGroup.user.avatar
                     ? <img src={currentGroup.user.avatar} className="w-full h-full rounded-full object-cover" alt="" />
                     : <div className="w-full h-full rounded-full bg-zinc-800 flex items-center justify-center text-white text-xs font-bold">{currentGroup.user.name[0]?.toUpperCase()}</div>
@@ -602,13 +680,31 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
         <div className="relative flex-1 bg-zinc-900">
           <AnimatePresence mode="wait">
             <motion.div key={currentStory._id}
-              initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.02 }}
-              transition={{ duration: 0.18 }} className="absolute inset-0">
-              {currentStory.mediaType === 'image'
-                ? <Image src={currentStory.mediaUrl} alt="Story" fill className="object-contain" priority />
-                : <video ref={videoRef} src={currentStory.mediaUrl} className="w-full h-full object-contain"
-                    autoPlay muted={isMuted} playsInline onEnded={handleNext} />
-              }
+              initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 1.02 }} transition={{ duration: 0.18 }}
+              className="absolute inset-0"
+            >
+              {currentStory.mediaType === 'image' ? (
+                imgError ? (
+                  <div className="w-full h-full flex items-center justify-center bg-zinc-900">
+                    <div className="text-center text-white/30">
+                      <ImageIcon size={48} className="mx-auto mb-2 opacity-30" />
+                      <p className="text-sm">Could not load image</p>
+                    </div>
+                  </div>
+                ) : (
+                  <img
+                    src={currentStory.mediaUrl}
+                    alt="Story"
+                    className="w-full h-full object-contain"
+                    onError={() => setImgError(true)}
+                  />
+                )
+              ) : (
+                <video ref={videoRef} src={currentStory.mediaUrl}
+                  className="w-full h-full object-contain"
+                  autoPlay muted={isMuted} playsInline onEnded={handleNext} />
+              )}
             </motion.div>
           </AnimatePresence>
 
@@ -619,17 +715,16 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
             <div className="w-1/3 h-full cursor-pointer" onClick={handleNext} />
           </div>
 
-          {/* Like animation */}
           <AnimatePresence>
             {showLikeAnim && (
-              <motion.div initial={{ scale: 0, opacity: 1 }} animate={{ scale: 1.8, opacity: 0 }} exit={{ opacity: 0 }}
-                transition={{ duration: 0.6 }} className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
+              <motion.div initial={{ scale: 0, opacity: 1 }} animate={{ scale: 1.8, opacity: 0 }}
+                exit={{ opacity: 0 }} transition={{ duration: 0.6 }}
+                className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
                 <Heart size={80} className="text-red-500 fill-red-500 drop-shadow-2xl" />
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* Caption */}
           {currentStory.caption && (
             <div className="absolute bottom-4 left-0 right-0 px-5 z-20 pointer-events-none">
               <div className="px-4 py-2 rounded-2xl bg-black/50 backdrop-blur-md border border-white/10 text-white text-sm text-center">
@@ -645,13 +740,14 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
             <div className="flex items-center gap-2 text-white/50 text-xs font-semibold uppercase tracking-widest">
               <Eye size={15} />
               <span>{viewCount} {viewCount === 1 ? 'view' : 'views'}</span>
-              {likeCount > 0 && (<><span className="text-white/20">·</span><Heart size={13} className="fill-red-400 text-red-400" /><span>{likeCount}</span></>)}
+              {likeCount > 0 && (
+                <><span className="text-white/20">·</span><Heart size={13} className="fill-red-400 text-red-400" /><span>{likeCount}</span></>
+              )}
             </div>
           ) : (
             <div className="flex items-center gap-2.5">
               <div className="flex-1 flex items-center bg-white/8 backdrop-blur-lg rounded-full border border-white/15 px-4 py-2.5 focus-within:border-white/30 transition-all">
-                <input
-                  type="text"
+                <input type="text"
                   placeholder={replySent ? '✓ Sent!' : `Reply to ${currentGroup.user.username}...`}
                   className="bg-transparent border-none outline-none text-white text-sm w-full placeholder-white/40"
                   value={replyText}
@@ -687,16 +783,4 @@ function StoryViewer({ storyGroups, initialGroupIndex, currentUserId, onClose }:
       </div>
     </motion.div>
   )
-}
-
-// ─────────────────────────────────────────────
-// UTILS
-// ─────────────────────────────────────────────
-function getTimeAgo(dateString?: string): string {
-  if (!dateString) return ''
-  const s = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000)
-  if (s < 60) return `${s}s`
-  if (s < 3600) return `${Math.floor(s / 60)}m`
-  if (s < 86400) return `${Math.floor(s / 3600)}h`
-  return `${Math.floor(s / 86400)}d`
 }
