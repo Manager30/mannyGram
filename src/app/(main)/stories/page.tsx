@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   Plus, X, Download, Share2, MoreHorizontal, 
@@ -30,6 +31,7 @@ interface Story {
 
 export default function StoriesPage() {
   const { user, loading } = useAuth()
+  const { status: sessionStatus } = useSession()
   const router = useRouter()
   
   const [stories, setStories] = useState<Story[]>([])
@@ -163,8 +165,10 @@ export default function StoriesPage() {
   }
 
   useEffect(() => {
-    if (!loading && !user) router.push('/login')
-  }, [user, loading, router])
+    if (sessionStatus === 'unauthenticated') {
+      router.push('/login')
+    }
+  }, [sessionStatus, router])
 
   // Load stories from localStorage and API
   useEffect(() => {

@@ -18,7 +18,6 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>
   signup: (name: string, username: string, email: string, password: string) => Promise<void>
   logout: () => Promise<void>
-  loginWithGoogle: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -27,7 +26,6 @@ const AuthContext = createContext<AuthContextType>({
   login: async () => {},
   signup: async () => {},
   logout: async () => {},
-  loginWithGoogle: async () => {},
 })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -54,32 +52,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, status])
 
   const login = async (email: string, password: string) => {
-    const result = await signIn('credentials', {
-      email,
-      password,
-      redirect: false,
-    })
-    if (result?.error) {
-      throw new Error('Invalid email or password')
+    try {
+      const result = await signIn('credentials', {
+        email,
+        password,
+        redirect: false,
+        callbackUrl: '/',
+      })
+      console.log('Login result:', result)
+      if (result?.error) {
+        throw new Error(result.error || 'Invalid email or password')
+      }
+      if (!result?.ok) {
+        throw new Error('Login failed')
+      }
+      // Wait a moment for session to be established
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      router.push('/')
+      router.refresh()
+    } catch (error) {
+      console.error('Login error:', error)
+      throw error
     }
-    router.push('/')
-    router.refresh()
   }
 
   const signup = async (name: string, username: string, email: string, password: string) => {
-    const res = await fetch('/api/users/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, username, email, password }),
-    })
-    const data = await res.json()
-    if (!res.ok) throw new Error(data.error || 'Registration failed')
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, username, email, password }),
+      })
+      const data = await res.json()
+      console.log('Signup response:', data)
+      if (!res.ok) throw new Error(data.error || 'Registration failed')
 
-    // Auto sign in after registration
-    const result = await signIn('credentials', { email, password, redirect: false })
-    if (result?.error) throw new Error('Signed up but login failed — try logging in manually')
-    router.push('/')
-    router.refresh()
+      // Auto sign in after registration
+      const result = await signIn('credentials', { 
+        email, 
+        password, 
+        redirect: false,
+        callbackUrl: '/',
+      })
+      console.log('Signup signin result:', result)
+      if (result?.error) {
+        throw new Error('Signed up but login failed — try logging in manually')
+      }
+      if (!result?.ok) {
+        throw new Error('Signup signin failed')
+      }
+      // Wait a moment for session to be established
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      router.push('/')
+      router.refresh()
+    } catch (error) {
+      console.error('Signup error:', error)
+      throw error
+    }
   }
 
   const logout = async () => {
@@ -88,12 +117,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.push('/login')
   }
 
-  const loginWithGoogle = async () => {
-    await signIn('google', { callbackUrl: '/' })
-  }
-
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, loginWithGoogle }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
       {children}
     </AuthContext.Provider>
   )

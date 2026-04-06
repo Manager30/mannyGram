@@ -7,32 +7,58 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: process.env.NEXTAUTH_SECRET,
   callbacks: {
     ...authConfig.callbacks,
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.provider === 'google') {
         try {
-          const connectDB = (await import('@/lib/mongodb')).default
-          const User = (await import('@/lib/models/User')).default
+          const connectDB = (await import('./lib/mongodb')).default
+          const User = (await import('./lib/models/User')).default
           await connectDB()
-          let existingUser = await User.findOne({ email: user.email })
+
+          // Check if user exists
+          const existingUser = await User.findOne({ email: user.email })
           if (!existingUser) {
-            const username = user.email?.split('@')[0] + Math.random().toString(36).substring(7)
-            existingUser = await User.create({
+            // Generate unique username
+            let baseUsername = user.email?.split('@')[0] || 'user'
+            let username = baseUsername
+            let counter = 1
+            
+            // Ensure username is unique
+            while (await User.findOne({ username })) {
+              username = `${baseUsername}${counter}`
+              counter++
+            }
+
+            // Create new user
+            const newUser = new User({
               name: user.name,
+              username: username,
               email: user.email,
-              username,
-              avatar: user.image || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.name || 'User'),
-              password: Math.random().toString(36),
+              avatar: user.image,
+              password: '', // No password for Google users
               isVerified: true,
-              bio: 'New to MannyGram',
             })
+            await newUser.save()
+            console.log('Created Google user:', user.email, 'with username:', username)
           }
-          user.id = existingUser._id.toString()
+          return true
         } catch (error) {
-          console.error('Google sign in error:', error)
+          console.error('Google signin error:', error)
           return false
         }
       }
       return true
+    },
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id
+      }
+      return token
+    },
+    async session({ session, token }) {
+      if (token) {
+        session.user.id = token.id as string
+      }
+      return session
     },
   },
 })

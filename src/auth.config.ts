@@ -1,14 +1,15 @@
 ﻿import type { NextAuthConfig } from 'next-auth'
-import Google from 'next-auth/providers/google'
 import Credentials from 'next-auth/providers/credentials'
+import Google from 'next-auth/providers/google'
+import bcrypt from 'bcryptjs'
 
 // Edge-safe config — NO mongoose/DB imports here
 // DB work happens in auth.ts callbacks which run in Node.js runtime
 export default {
   providers: [
     Google({
-      clientId: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     }),
     Credentials({
       credentials: {
@@ -16,17 +17,25 @@ export default {
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null
+        if (!credentials?.email || !credentials?.password) {
+          console.log('Missing credentials')
+          return null
+        }
         try {
-          // Dynamic import so mongoose never loads in Edge runtime
           const connectDB = (await import('@/lib/mongodb')).default
           const User = (await import('@/lib/models/User')).default
-          const { comparePassword } = await import('@/lib/auth')
           await connectDB()
           const user = await User.findOne({ email: credentials.email })
-          if (!user) return null
-          const isValid = await comparePassword(credentials.password as string, user.password)
-          if (!isValid) return null
+          if (!user) {
+            console.log('User not found:', credentials.email)
+            return null
+          }
+          const isValid = await bcrypt.compare(credentials.password as string, user.password)
+          if (!isValid) {
+            console.log('Password invalid for user:', credentials.email)
+            return null
+          }
+          console.log('Auth successful for:', credentials.email)
           return {
             id: user._id.toString(),
             name: user.name,

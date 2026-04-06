@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   Home, Search, Bell, Mail, User, Settings, 
@@ -15,6 +16,7 @@ import InstagramStories from '@/components/InstagramStories'
 
 export default function HomePage() {
   const { user, loading, logout } = useAuth()
+  const { status: sessionStatus } = useSession()
   const router = useRouter()
   
   const [posts, setPosts] = useState<any[]>([])
@@ -26,8 +28,12 @@ export default function HomePage() {
   const [showPostModal, setShowPostModal] = useState(false)
 
   useEffect(() => {
-    if (!loading && !user) router.push('/login')
-  }, [user, loading, router])
+    // Check NextAuth session status first (more reliable than waiting for user)
+    if (sessionStatus === 'unauthenticated') {
+      console.log('Unauthenticated, redirecting to login')
+      router.push('/login')
+    }
+  }, [sessionStatus, router])
 
   useEffect(() => {
     if (user) {

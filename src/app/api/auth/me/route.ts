@@ -1,14 +1,22 @@
 ﻿export const dynamic = 'force-dynamic'
 
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { getToken } from 'next-auth/jwt'
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
-import { getAuthUser } from '@/lib/auth'
+import { verifyToken } from '@/lib/jwt'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const userId = await getAuthUser()
-    
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+    let userId = token?.userId as string | undefined
+
+    if (!userId) {
+      const customToken = request.cookies.get('auth-token')?.value
+      const decoded = customToken ? verifyToken(customToken) : null
+      userId = decoded?.userId
+    }
+
     if (!userId) {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -37,8 +45,8 @@ export async function GET() {
         bio: user.bio,
         followers: user.followers,
         following: user.following,
-        isVerified: user.isVerified
-      }
+        isVerified: user.isVerified,
+      },
     })
   } catch (error) {
     console.error('Get user error:', error)

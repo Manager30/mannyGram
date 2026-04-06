@@ -1,6 +1,6 @@
 import { Server as HTTPServer } from 'http'
 import { Server as SocketIOServer } from 'socket.io'
-import { verifyToken } from './auth'
+import { verifyToken } from './jwt'
 
 export type ServerToClientEvents = {
   'receive-message': (message: any) => void
