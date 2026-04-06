@@ -2,7 +2,7 @@
 import Credentials from 'next-auth/providers/credentials'
 import Google from 'next-auth/providers/google'
 import GitHub from 'next-auth/providers/github'
-import { prisma } from '@/lib/db/prisma'
+import User from '@/lib/models/User'
 import bcrypt from 'bcryptjs'
 
 export const authConfig = {
@@ -26,10 +26,8 @@ export const authConfig = {
           return null
         }
 
-        const user = await prisma.user.findUnique({
-          where: {
-            email: credentials.email as string,
-          },
+        const user = await User.findOne({
+          email: credentials.email as string,
         })
 
         if (!user) {
@@ -47,10 +45,10 @@ export const authConfig = {
         // }
 
         return {
-          id: user.id,
+          id: user._id.toString(),
           email: user.email,
           name: user.name,
-          image: user.image,
+          image: user.avatar,
         }
       },
     }),

@@ -59,6 +59,7 @@ export const api = {
     getById: (id: string) => apiClient.get(`/users/${id}`),
     create: (data: any) => apiClient.post('/users', data),
     update: (id: string, data: any) => apiClient.put(`/users/${id}`, data),
+    follow: (id: string) => apiClient.post(`/users/${id}/follow`),
   },
 
   // Auth

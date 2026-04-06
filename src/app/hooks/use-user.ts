@@ -66,7 +66,7 @@ export function useFollowUser() {
       followerId: string
       followingId: string
     }) => {
-      const response = await api.users.follow(followerId, followingId)
+      const response = await api.users.follow(followingId)
       return response.data
     },
     onSuccess: (_, variables) => {

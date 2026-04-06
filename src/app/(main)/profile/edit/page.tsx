@@ -1,8 +1,4 @@
-<<<<<<< Updated upstream
 'use client'
-=======
-﻿'use client'
->>>>>>> Stashed changes
 
 export const dynamic = 'force-dynamic'
 
@@ -88,14 +84,8 @@ export default function EditProfilePage() {
                 />
                 <div className="flex-1">
                   <ImageUpload 
-<<<<<<< Updated upstream
-                    onUpload={(url) => setFormData({ ...formData, avatar: url })}
-                    currentImage={formData.avatar}
-                    onRemove={() => setFormData({ ...formData, avatar: user?.avatar || '' })}
-=======
                     onChange={(url) => setFormData({ ...formData, avatar: url })}
                     value={formData.avatar}
->>>>>>> Stashed changes
                   />
                 </div>
               </div>

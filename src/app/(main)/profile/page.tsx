@@ -5,15 +5,6 @@ import { MapPin, Link as LinkIcon, Calendar, MoreHorizontal } from 'lucide-react
 import { Button } from '@/components/ui/button'
 
 type Props = {
-<<<<<<< Updated upstream
-  params: { username: string }
-}
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return {
-    title: `@${params.username}`,
-    description: `View @${params.username}'s profile on MannyGram`,
-=======
   params: Promise<{ username: string }>
 }
 
@@ -22,7 +13,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `@${username} - MannyGram`,
     description: `View @${username}'s profile on MannyGram`,
->>>>>>> Stashed changes
   }
 }
 
@@ -61,14 +51,9 @@ const getUserPosts = async (username: string) => {
 }
 
 export default async function ProfilePage({ params }: Props) {
-<<<<<<< Updated upstream
-  const user = await getUser(params.username)
-  const posts = await getUserPosts(params.username)
-=======
   const { username } = await params
   const user = await getUser(username)
   const posts = await getUserPosts(username)
->>>>>>> Stashed changes
 
   if (!user) {
     notFound()

@@ -17,7 +17,6 @@ export function generateWebsiteSchema(): WebSite {
         '@type': 'EntryPoint',
         urlTemplate: 'https://mannygram.com/search?q={search_term_string}',
       },
-      'query-input': 'required name=search_term_string',
     },
   }
 }
@@ -31,8 +30,8 @@ export function generateOrganizationSchema(): Organization {
     logo: {
       '@type': 'ImageObject',
       url: 'https://mannygram.com/logo.svg',
-      width: 512,
-      height: 512,
+      width: '512',
+      height: '512',
     },
     sameAs: [
       'https://twitter.com/mannygram',

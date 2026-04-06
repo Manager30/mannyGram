@@ -1,5 +1,7 @@
-require('dotenv').config({ path: '.env.local' })
-const mongoose = require('mongoose')
+import dotenv from 'dotenv'
+import mongoose from 'mongoose'
+
+dotenv.config({ path: '.env.local' })
 
 const MONGODB_URI = process.env.MONGODB_URI
 
@@ -18,9 +20,10 @@ async function testConnection() {
     console.log('Database:', mongoose.connection.name)
     console.log('Host:', mongoose.connection.host)
     await mongoose.connection.close()
-    process.exit(0)
+    console.log('✅ Connection closed.')
   } catch (error) {
-    console.error('\n❌ MongoDB Connection Failed:', error.message)
+    console.error('\n❌ MongoDB Connection Failed:')
+    console.error(error.message)
     process.exit(1)
   }
 }
