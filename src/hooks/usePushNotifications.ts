@@ -46,18 +46,47 @@ export function usePushNotifications() {
       const result = await Notification.requestPermission()
       setPermission(result as PushPermission)
       if (result !== 'granted') return false
-      const keyRes = await fetch('/api/notifications/vapid-key')
-      const { publicKey } = await keyRes.json()
+      
+      // Safely fetch VAPID key with error handling
+      let publicKey: string
+      try {
+        const keyRes = await fetch('/api/notifications/vapid-key')
+        if (!keyRes.ok) {
+          console.warn('VAPID key not available, push notifications disabled')
+          return false
+        }
+        const keyData = await keyRes.json()
+        publicKey = keyData.publicKey
+        if (!publicKey) {
+          console.warn('Invalid VAPID key, push notifications disabled')
+          return false
+        }
+      } catch (err) {
+        console.warn('Failed to fetch VAPID key:', err)
+        return false
+      }
+      
       const subscription = await swRegistration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as ArrayBuffer
       })
-      const saveRes = await fetch('/api/notifications/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscription })
-      })
-      if (!saveRes.ok) throw new Error('Failed to save subscription')
+      
+      // Safely save subscription
+      try {
+        const saveRes = await fetch('/api/notifications/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription })
+        })
+        if (!saveRes.ok) {
+          console.warn('Failed to save push subscription')
+          return false
+        }
+      } catch (err) {
+        console.warn('Failed to save subscription:', err)
+        return false
+      }
+      
       setIsSubscribed(true)
       return true
     } catch (err) {

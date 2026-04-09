@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useRouter } from 'next/navigation'
-import Pusher from 'pusher-js'
+// import Pusher from 'pusher-js' // Commented out - not currently used
 import StoryCircles from '@/components/feed/StoryCircles'
 import { 
   Home, Search, Bell, Mail, User, Settings, 

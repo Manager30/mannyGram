@@ -45,10 +45,16 @@ export default function HomePage() {
     try {
       setLoadingPosts(true)
       const res = await fetch('/api/posts/feed')
+      if (!res.ok) {
+        console.error('Failed to fetch posts:', res.status)
+        setPosts([])
+        return
+      }
       const data = await res.json()
-      setPosts(data.posts || [])
+      setPosts(data?.posts || [])
     } catch (error) {
       console.error('Failed to load posts:', error)
+      setPosts([])
     } finally {
       setLoadingPosts(false)
     }

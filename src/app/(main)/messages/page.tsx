@@ -103,9 +103,16 @@ export default function MessagesPage() {
 
   const startPolling = useCallback((userId: string) => {
     if (pollRef.current) clearInterval(pollRef.current)
+    let retryCount = 0
+    const maxRetries = 3
+    
     pollRef.current = setInterval(async () => {
       try {
-        const res = await fetch(`/api/messages/${userId}`)
+        const res = await fetch(`/api/messages/${userId}`, {
+          method: 'GET',
+          headers: { 'Cache-Control': 'no-cache' }
+        })
+        
         if (res.ok) {
           const data = await res.json()
           const newMsgs = data.messages || []
@@ -116,8 +123,24 @@ export default function MessagesPage() {
             }
             return prev
           })
+          retryCount = 0 // Reset on success
+        } else if (res.status >= 500) {
+          // Server error - could be temporary
+          retryCount++
+          if (retryCount > maxRetries) {
+            console.warn('Max retries reached for messages polling')
+            retryCount = 0
+          }
         }
-      } catch {}
+      } catch (error) {
+        retryCount++
+        if (retryCount <= maxRetries) {
+          console.debug(`Poll retry ${retryCount}/${maxRetries}:`, error)
+        } else {
+          console.warn('Messages polling failed after retries')
+          retryCount = 0
+        }
+      }
     }, 3000)
   }, [scrollToBottom])
 

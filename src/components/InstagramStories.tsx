@@ -155,29 +155,57 @@ export default function InstagramStories() {
   }, [])
 
   const fetchStories = async (silent = false) => {
-    try {
-      if (!silent) setLoading(true)
-      setFetchError('')
-      const response = await fetch('/api/stories', {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache' }
-      })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const data = await response.json()
-      console.log('📱 Stories fetched:', { groups: data.storyGroups?.length || 0, total: data.totalStories || 0 })
-      if (data.success) {
-        setStoryGroups(data.storyGroups || [])
-        setCurrentUserId(data.currentUserId || '')
-      } else {
-        throw new Error(data.error || 'Failed to fetch stories')
+    let retries = 0
+    const maxRetries = 3
+    
+    const attemptFetch = async (): Promise<void> => {
+      try {
+        if (!silent) setLoading(true)
+        setFetchError('')
+        
+        const response = await fetch('/api/stories', {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' }
+        })
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+        
+        const data = await response.json()
+        console.log('📱 Stories fetched:', { 
+          groups: data.storyGroups?.length || 0, 
+          total: data.totalStories || 0,
+          fromCache: data.fromCache ? ' (from cache)' : ''
+        })
+        
+        if (data.success !== false) {
+          setStoryGroups(data.storyGroups || [])
+          setCurrentUserId(data.currentUserId || '')
+          if (data.fromCache) {
+            console.warn('⚠️ Stories loaded from cache - database may be temporarily unavailable')
+          }
+        } else {
+          throw new Error(data.error || 'Failed to fetch stories')
+        }
+      } catch (e: any) {
+        retries++
+        if (retries < maxRetries) {
+          const delay = Math.pow(2, retries) * 1000 // Exponential backoff
+          console.debug(`Retry ${retries}/${maxRetries} after ${delay}ms:`, e.message)
+          await new Promise(resolve => setTimeout(resolve, delay))
+          return attemptFetch()
+        } else {
+          console.error('Error fetching stories after retries:', e)
+          setFetchError(e.message || 'Failed to load stories')
+          setStoryGroups([])
+        }
+      } finally {
+        if (!silent) setLoading(false)
       }
-    } catch (e: any) {
-      console.error('Error fetching stories:', e)
-      setFetchError(e.message || 'Failed to load stories')
-      setStoryGroups([])
-    } finally {
-      if (!silent) setLoading(false)
     }
+    
+    return attemptFetch()
   }
 
   if (loading) {

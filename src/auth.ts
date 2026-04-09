@@ -5,6 +5,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
   session: { strategy: 'jwt' },
   secret: process.env.NEXTAUTH_SECRET,
+  cookies: {
+    sessionToken: {
+      name: process.env.NODE_ENV === 'production' 
+        ? `__Secure-next-auth.session-token` 
+        : `next-auth.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: process.env.NODE_ENV === 'production',
+      },
+    },
+  },
   callbacks: {
     ...authConfig.callbacks,
     async signIn({ user, account, profile }) {
@@ -48,9 +61,25 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       }
       return true
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
-        token.id = user.id
+        if (account?.provider === 'google') {
+          // For Google users, find the DB user by email
+          try {
+            const connectDB = (await import('./lib/mongodb')).default
+            const User = (await import('./lib/models/User')).default
+            await connectDB()
+            const dbUser = await User.findOne({ email: user.email })
+            if (dbUser) {
+              token.id = dbUser._id.toString()
+            }
+          } catch (error) {
+            console.error('Error finding Google user in DB:', error)
+          }
+        } else {
+          // For credentials users, user.id is already the DB _id
+          token.id = user.id
+        }
       }
       return token
     },

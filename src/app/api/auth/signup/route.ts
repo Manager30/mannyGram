@@ -6,17 +6,23 @@ import { sendWelcomeEmail } from '@/lib/email'
 
 export async function POST(request: Request) {
   try {
-    const { name, username, email, password } = await request.json()
+    const body = await request.json()
+    const { name, username, email, password } = body
 
-    // Validation
-    if (!name || !username || !email || !password) {
+    // Validation with proper undefined checks
+    if (!name?.trim() || !username?.trim() || !email?.trim() || !password?.trim()) {
       return NextResponse.json(
         { error: 'All fields are required' },
         { status: 400 }
       )
     }
 
-    if (password.length < 6) {
+    const trimmedName = name.trim()
+    const trimmedUsername = username.trim()
+    const trimmedEmail = email.trim()
+    const trimmedPassword = password.trim()
+
+    if (trimmedPassword.length < 6) {
       return NextResponse.json(
         { error: 'Password must be at least 6 characters' },
         { status: 400 }
@@ -27,17 +33,17 @@ export async function POST(request: Request) {
 
     // Check if user already exists
     const existingUser = await User.findOne({
-      $or: [{ email }, { username }]
+      $or: [{ email: trimmedEmail }, { username: trimmedUsername }]
     })
 
     if (existingUser) {
-      if (existingUser.email === email) {
+      if (existingUser.email === trimmedEmail) {
         return NextResponse.json(
           { error: 'Email already registered' },
           { status: 400 }
         )
       }
-      if (existingUser.username === username) {
+      if (existingUser.username === trimmedUsername) {
         return NextResponse.json(
           { error: 'Username already taken' },
           { status: 400 }
@@ -46,15 +52,15 @@ export async function POST(request: Request) {
     }
 
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 12)
+    const hashedPassword = await bcrypt.hash(trimmedPassword, 12)
 
     // Create user
     const user = await User.create({
-      name,
-      username,
-      email,
+      name: trimmedName,
+      username: trimmedUsername,
+      email: trimmedEmail,
       password: hashedPassword,
-      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${username}`,
+      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${trimmedUsername}`,
       bio: '',
       followers: [],
       following: [],
@@ -63,8 +69,8 @@ export async function POST(request: Request) {
 
     // Send welcome email (non-blocking)
     try {
-      await sendWelcomeEmail(email, name)
-      console.log(`âœ¨ Welcome email sent to ${email}`)
+      await sendWelcomeEmail(trimmedEmail, trimmedName)
+      console.log(`âœ¨ Welcome email sent to ${trimmedEmail}`)
     } catch (emailError) {
       console.error('Failed to send welcome email:', emailError)
     }
@@ -73,13 +79,14 @@ export async function POST(request: Request) {
       success: true,
       message: 'Account created successfully! Check your email for a welcome message.',
       user: {
-        id: user._id,
-        name: user.name,
-        username: user.username,
-        email: user.email,
-        avatar: user.avatar
-      }
+        id: user._id.toString(),
+        name: trimmedName,
+        username: trimmedUsername,
+        email: trimmedEmail,
+        avatar: user.avatar,
+      },
     })
+
   } catch (error: any) {
     console.error('Signup error:', error)
     return NextResponse.json(

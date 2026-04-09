@@ -26,10 +26,10 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      await login(email, password)
-      router.push('/')
+      await login(email?.trim(), password)
+      // Success - login function handles redirect
     } catch (err: any) {
-      setError(err.message || 'Identity verification failed')
+      setError(err?.message || 'Identity verification failed')
     } finally {
       setLoading(false)
     }

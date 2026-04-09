@@ -12,7 +12,7 @@ export default function PushNotificationBanner() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    if (localStorage.getItem('push-banner-dismissed')) return
+    if (localStorage?.getItem?.('push-banner-dismissed')) return
     if (permission === 'default' && !isSubscribed) {
       const t = setTimeout(() => setShow(true), 3000)
       return () => clearTimeout(t)
@@ -20,16 +20,27 @@ export default function PushNotificationBanner() {
   }, [permission, isSubscribed])
 
   const handleSubscribe = async () => {
-    const success = await subscribe()
-    if (success) { setJustSubscribed(true); setTimeout(() => setShow(false), 2500) }
+    if (typeof subscribe === 'function') {
+      const success = await subscribe()
+      if (success) { 
+        setJustSubscribed(true); 
+        setTimeout(() => setShow(false), 2500) 
+      }
+    }
   }
 
   const handleDismiss = () => {
-    setShow(false); setDismissed(true)
-    localStorage.setItem('push-banner-dismissed', '1')
+    setShow(false); 
+    setDismissed(true)
+    try {
+      localStorage?.setItem?.('push-banner-dismissed', '1')
+    } catch (e) {
+      // Ignore localStorage errors
+    }
   }
 
-  if (permission === 'unsupported' || permission === 'denied' || isSubscribed) return null
+  // Don't show if push notifications are not supported or already subscribed
+  if (permission === 'unsupported' || permission === 'denied' || isSubscribed || !permission) return null
 
   return (
     <AnimatePresence>

@@ -32,17 +32,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const router = useRouter()
-  const { data: session, status } = useSession()
+  const { data: session, status, update } = useSession()
 
   useEffect(() => {
     if (status === 'loading') return
     if (session?.user) {
       setUser({
         id: (session.user as any).id || '',
-        name: session.user.name || '',
-        username: (session.user as any).username || session.user.email?.split('@')[0] || '',
+        name: session.user.name || 'User',
+        username: (session.user as any).username || session.user.email?.split('@')[0] || 'user',
         email: session.user.email || '',
-        avatar: session.user.image || '',
+        avatar: session.user.image || `https://api.dicebear.com/7.x/avataaars/svg?seed=${session.user.email || 'user'}`,
         bio: (session.user as any).bio || '',
       })
     } else {
@@ -66,10 +66,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!result?.ok) {
         throw new Error('Login failed')
       }
+      // Update the session to ensure it's refreshed
+      await update()
       // Wait a moment for session to be established
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      await new Promise(resolve => setTimeout(resolve, 500))
       router.push('/')
-      router.refresh()
     } catch (error) {
       console.error('Login error:', error)
       throw error
@@ -101,8 +102,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!result?.ok) {
         throw new Error('Signup signin failed')
       }
+      // Update the session
+      await update()
       // Wait a moment for session to be established
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      await new Promise(resolve => setTimeout(resolve, 500))
       router.push('/')
       router.refresh()
     } catch (error) {

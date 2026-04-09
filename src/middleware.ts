@@ -10,7 +10,13 @@ export async function middleware(req: NextRequest) {
   if (PUBLIC.some(r => pathname === r || pathname.startsWith(r))) return NextResponse.next()
   if (PUBLIC_PREFIX.some(p => pathname.startsWith(p))) return NextResponse.next()
 
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
+  const token = await getToken({ 
+    req, 
+    secret: process.env.NEXTAUTH_SECRET,
+    cookieName: process.env.NODE_ENV === 'production' 
+      ? '__Secure-next-auth.session-token' 
+      : 'next-auth.session-token'
+  })
   const customToken = req.cookies.get('auth-token')?.value
   const customTokenValid = customToken ? verifyToken(customToken) : null
 

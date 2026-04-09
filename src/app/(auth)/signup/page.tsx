@@ -27,9 +27,10 @@ export default function SignupPage() {
     setLoading(true)
 
     try {
-      await signup(name, username, email, password)
+      await signup(name?.trim(), username?.trim(), email?.trim(), password)
+      // Success - signup function handles redirect
     } catch (err: any) {
-      setError(err.message || 'Failed to create account')
+      setError(err?.message || 'Failed to create account')
     } finally {
       setLoading(false)
     }
