@@ -21,8 +21,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Socket.IO is only available in development
     // In production (Vercel), use REST APIs instead
-    if (!user || process.env.NODE_ENV === 'production') {
-      console.log('Socket.IO disabled - using REST APIs instead')
+    if (!user) {
+      return
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      // Socket.IO disabled in production - REST APIs will be used
       return
     }
 

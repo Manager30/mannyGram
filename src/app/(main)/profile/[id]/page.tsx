@@ -17,11 +17,12 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (userId) {
-      fetch(`/api/user/${userId}`)
+      fetch(`/api/users/${userId}`)
         .then(res => res.json())
         .then(data => {
-          setUser(data.user)
-          setFollowing(data.user?.followers?.includes(userId) || false)
+          setUser(data)
+          // Initialize following as false, will update on server response
+          setFollowing(false)
         })
         .catch(err => console.error('Failed to load user:', err))
         .finally(() => setLoading(false))
@@ -30,10 +31,10 @@ export default function ProfilePage() {
 
   const handleFollow = async () => {
     try {
-      const res = await fetch(`/api/user/${userId}/follow`, { method: 'POST' })
+      const res = await fetch(`/api/users/${userId}/follow`, { method: 'POST' })
       const data = await res.json()
-      if (data.success) {
-        setFollowing(data.isFollowing)
+      if (data.following !== undefined) {
+        setFollowing(data.following)
       }
     } catch (error) {
       console.error('Follow error:', error)
