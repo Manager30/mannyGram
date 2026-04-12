@@ -1,9 +1,9 @@
 import mongoose from 'mongoose'
 
-const MONGODB_URI = process.env.MONGODB_URI!
+const MONGODB_URI = process.env.MONGODB_URI || ''
 
 if (!MONGODB_URI) {
-  throw new Error('Please define MONGODB_URI in .env.local')
+  console.warn('MONGODB_URI is not defined. Database will not connect until configured.')
 }
 
 let cached = (global as any).mongoose
@@ -13,6 +13,10 @@ if (!cached) {
 }
 
 async function connectDB() {
+  if (!MONGODB_URI) {
+    throw new Error('MONGODB_URI is not configured')
+  }
+
   if (cached.conn) {
     return cached.conn
   }
@@ -20,6 +24,8 @@ async function connectDB() {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 10000,
     }
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongoose) => {

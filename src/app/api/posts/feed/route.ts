@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import Post from '@/lib/models/Post'
-import { getAuthUser } from '@/lib/auth'
 
 export async function GET() {
   try {
@@ -12,13 +11,21 @@ export async function GET() {
       .populate('comments.user', 'name username avatar')
       .sort({ createdAt: -1 })
       .limit(50)
+      .lean()
 
-    return NextResponse.json({ posts })
+    return NextResponse.json({ posts: posts || [] })
   } catch (error) {
     console.error('Get feed error:', error)
     return NextResponse.json(
-      { error: 'Failed to get posts' },
-      { status: 500 }
+      {
+        posts: [],
+        success: false,
+        error: 'Unable to load posts right now. Please try again soon.',
+      },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'public, max-age=30' }
+      }
     )
   }
 }
