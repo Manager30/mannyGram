@@ -1,14 +1,14 @@
 ﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
-import { getToken } from 'next-auth/jwt'
+import { auth } from '@/auth'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    const currentUserId = token.userId as string
+    const session = await auth()
+    if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const currentUserId = session.user.id
     if (currentUserId === id) return NextResponse.json({ error: 'Cannot follow yourself' }, { status: 400 })
     await connectDB()
     const targetUser = await User.findById(id)

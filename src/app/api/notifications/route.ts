@@ -22,7 +22,7 @@ export async function GET() {
     let notifications: any[] = []
     try {
       const Notification = (await import('@/lib/models/Notification')).default
-      notifications = await Notification.find({ recipient: currentUser._id })
+      notifications = await Notification.find({ recipient: currentUser._id } as any)
         .populate('sender', 'name username avatar')  // ✅ uses 'sender' not 'from'
         .sort({ createdAt: -1 })
         .limit(50)

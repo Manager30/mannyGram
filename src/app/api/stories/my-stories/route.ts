@@ -26,7 +26,7 @@ export async function GET() {
       isActive: true,
       expiresAt: { $gt: new Date() },
       deletedAt: null
-    }).sort({ createdAt: -1 }).lean()
+    } as any).sort({ createdAt: -1 }).lean()
 
     return NextResponse.json({ success: true, stories })
   } catch (error: any) {
