@@ -3,9 +3,9 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
-        "dev": "next dev",
+        "dev": "node src/server.js",
         "build": "next build --no-lint",
-        "start": "next start",
+        "start": "NODE_ENV=production node src/server.js",
         "lint": "next lint"
     },
     "dependencies": {
@@ -44,6 +44,8 @@
         "react-webcam": "^7.2.0",
         "schema-dts": "^2.0.0",
         "simple-peer": "^9.11.1",
+        "socket.io": "^4.8.3",
+        "socket.io-client": "^4.8.3",
         "sonner": "^2.0.7",
         "tailwind-merge": "^3.5.0",
         "utils": "^0.2.2",

@@ -41,13 +41,44 @@ app.prepare().then(() => {
 
     socket.on('send-message', async (data) => {
       const { recipient, sender, content } = data
-    
 
-      const recipientSocketId = onlineUsers.get(recipient)
-      if (recipientSocketId) {
-        io.to(recipientSocketId).emit('new-message', {
+      try {
+        // Save message to database
+        const connectDB = require('./lib/mongodb').default
+        const Message = require('./lib/models/Message').default
+
+        await connectDB()
+
+        const message = new Message({
           sender,
+          recipient,
           content,
+          read: false
+        })
+
+        await message.save()
+        await message.populate('sender', 'name username avatar')
+
+        const messageData = {
+          _id: message._id,
+          sender: message.sender,
+          recipient: message.recipient,
+          content: message.content,
+          read: message.read,
+          createdAt: message.createdAt
+        }
+
+        const recipientSocketId = onlineUsers.get(recipient)
+        if (recipientSocketId) {
+          io.to(recipientSocketId).emit('new-message', messageData)
+        }
+
+        socket.emit('message-sent', { success: true, message: messageData })
+      } catch (error) {
+        console.error('Error saving message:', error)
+        socket.emit('message-sent', { success: false, error: error.message })
+      }
+    })
           createdAt: new Date()
         })
       }

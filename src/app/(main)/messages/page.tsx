@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
+import { useSocket } from '@/context/SocketContext'
 
 function HeartBurst({ show }: { show: boolean }) {
   return (
@@ -39,6 +40,7 @@ export default function MessagesPage() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const pollRef = useRef<NodeJS.Timeout | null>(null)
+  const { socket, sendMessage: socketSendMessage, typing: socketTyping, onlineUsers } = useSocket()
 
   const [conversations, setConversations] = useState<any[]>([])
   const [selectedUser, setSelectedUser] = useState<any>(null)
@@ -49,6 +51,9 @@ export default function MessagesPage() {
   const [showHeart, setShowHeart] = useState(false)
   const [likedMsgs, setLikedMsgs] = useState<Set<string>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
+  const [isTyping, setIsTyping] = useState(false)
+  const [otherUserTyping, setOtherUserTyping] = useState(false)
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   const currentUserId = (session?.user as any)?.id || (session?.user as any)?._id
 
@@ -155,11 +160,47 @@ export default function MessagesPage() {
     if (selectedUserId) {
       loadUser(selectedUserId)
       loadMessages(selectedUserId)
-      startPolling(selectedUserId)
+      // Remove polling - use socket events instead
     } else {
       if (pollRef.current) clearInterval(pollRef.current)
     }
-  }, [selectedUserId, loadUser, loadMessages, startPolling])
+  }, [selectedUserId, loadUser, loadMessages])
+
+  // Socket event listeners
+  useEffect(() => {
+    const handleNewMessage = (event: CustomEvent) => {
+      const message = event.detail
+      if (message.sender === selectedUserId || message.recipient === currentUserId) {
+        setMessages(prev => {
+          // Check if message already exists
+          const exists = prev.some(m => m._id === message._id || 
+            (m.sender === message.sender && m.content === message.content && 
+             Math.abs(new Date(m.createdAt).getTime() - new Date(message.createdAt).getTime()) < 1000))
+          if (!exists) {
+            setTimeout(scrollToBottom, 50)
+            return [...prev, message]
+          }
+          return prev
+        })
+        loadConversations()
+      }
+    }
+
+    const handleUserTyping = (event: CustomEvent) => {
+      const { senderId, isTyping } = event.detail
+      if (senderId === selectedUserId) {
+        setOtherUserTyping(isTyping)
+      }
+    }
+
+    window.addEventListener('new-message', handleNewMessage as EventListener)
+    window.addEventListener('user-typing', handleUserTyping as EventListener)
+
+    return () => {
+      window.removeEventListener('new-message', handleNewMessage as EventListener)
+      window.removeEventListener('user-typing', handleUserTyping as EventListener)
+    }
+  }, [selectedUserId, currentUserId, scrollToBottom, loadConversations])
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -183,22 +224,40 @@ export default function MessagesPage() {
     setTimeout(scrollToBottom, 50)
 
     try {
-      const res = await fetch('/api/messages/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipient: selectedUserId, content: text })
-      })
-
-      const data = await res.json()
-
-      if (res.ok && data.message) {
-        setMessages(prev =>
-          prev.map(m => (m._id === tempId ? data.message : m))
-        )
+      // Use socket for real-time messaging
+      if (socket) {
+        socketSendMessage(selectedUserId, text)
+        // Remove optimistic message and add real one
+        setMessages(prev => prev.filter(m => m._id !== tempId))
+        const realMessage = {
+          _id: Date.now().toString(),
+          sender: currentUserId,
+          recipient: selectedUserId,
+          content: text,
+          read: false,
+          createdAt: new Date().toISOString()
+        }
+        setMessages(prev => [...prev, realMessage])
         loadConversations()
       } else {
-        setMessages(prev => prev.filter(m => m._id !== tempId))
-        console.error('Send failed:', data.error)
+        // Fallback to API if socket not available
+        const res = await fetch('/api/messages/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipient: selectedUserId, content: text })
+        })
+
+        const data = await res.json()
+
+        if (res.ok && data.message) {
+          setMessages(prev =>
+            prev.map(m => (m._id === tempId ? data.message : m))
+          )
+          loadConversations()
+        } else {
+          setMessages(prev => prev.filter(m => m._id !== tempId))
+          console.error('Send failed:', data.error)
+        }
       }
     } catch (err) {
       setMessages(prev => prev.filter(m => m._id !== tempId))
@@ -462,6 +521,29 @@ export default function MessagesPage() {
                   </motion.div>
                 )
               })}
+
+              {/* Typing indicator */}
+              {otherUserTyping && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  className="flex justify-start mt-2"
+                >
+                  <img 
+                    src={selectedUser.avatar || '/default-avatar.png'} 
+                    className="w-6 h-6 rounded-full object-cover self-end mr-2 mb-0.5 shrink-0" 
+                    alt="" 
+                  />
+                  <div className="bg-white/[0.08] text-white rounded-[20px] rounded-bl-[5px] px-4 py-2.5">
+                    <div className="flex space-x-1">
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
             </div>
 
             {/* Message Input */}
@@ -481,7 +563,28 @@ export default function MessagesPage() {
                   ref={inputRef}
                   type="text"
                   value={newMessage}
-                  onChange={e => setNewMessage(e.target.value)}
+                  onChange={e => {
+                    setNewMessage(e.target.value)
+                    
+                    // Handle typing indicators
+                    if (selectedUserId && socket) {
+                      if (!isTyping) {
+                        setIsTyping(true)
+                        socketTyping(selectedUserId, true)
+                      }
+                      
+                      // Clear existing timeout
+                      if (typingTimeoutRef.current) {
+                        clearTimeout(typingTimeoutRef.current)
+                      }
+                      
+                      // Set new timeout to stop typing
+                      typingTimeoutRef.current = setTimeout(() => {
+                        setIsTyping(false)
+                        socketTyping(selectedUserId, false)
+                      }, 1000)
+                    }
+                  }}
                   onKeyDown={e => { 
                     if (e.key === 'Enter' && !e.shiftKey) { 
                       e.preventDefault()

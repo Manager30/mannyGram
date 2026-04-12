@@ -1,7 +1,8 @@
 ﻿import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
-// import { prisma } from '@/lib/db/prisma'
-// import { pusherServer } from '@/lib/pusher'
+import connectDB from '@/lib/mongodb'
+import Message from '@/lib/models/Message'
+import Conversation from '@/lib/models/Conversation'
 
 export async function POST(req: Request) {
   try {
@@ -10,43 +11,54 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { text, conversationId, senderId } = await req.json()
+    const body = await req.json()
+    const { recipient, content } = body
 
     // Verify the sender is the authenticated user
-    if (senderId !== session.user.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+    const senderId = session.user.id
 
-    // For now, return mock data
-    // Uncomment below when you have Prisma and Pusher set up
+    await connectDB()
 
-    /*
-    const message = await prisma.message.create({
-      data: {
-        text,
-        conversationId,
-        senderId,
-        createdAt: new Date(),
-      },
-      include: { sender: true }
+    // Create the message
+    const message = new Message({
+      sender: senderId,
+      recipient: recipient,
+      content: content,
+      read: false
     })
 
-    // Trigger real-time update
-    await pusherServer.trigger(conversationId, 'new-message', message)
+    await message.save()
 
-    return NextResponse.json(message)
-    */
+    // Update or create conversation
+    await Conversation.findOneAndUpdate(
+      {
+        participants: { $all: [senderId, recipient], $size: 2 }
+      },
+      {
+        participants: [senderId, recipient],
+        lastMessage: {
+          content: content,
+          sender: senderId,
+          createdAt: new Date()
+        },
+        updatedAt: new Date()
+      },
+      { upsert: true, new: true }
+    )
 
-    // Mock response for now
-    const mockMessage = {
-      id: Date.now().toString(),
-      text,
-      conversationId,
-      senderId,
-      createdAt: new Date().toISOString(),
-    }
+    // Populate sender info for response
+    await message.populate('sender', 'name username avatar')
 
-    return NextResponse.json(mockMessage)
+    return NextResponse.json({
+      message: {
+        _id: message._id,
+        sender: message.sender,
+        recipient: message.recipient,
+        content: message.content,
+        read: message.read,
+        createdAt: message.createdAt
+      }
+    })
   } catch (error) {
     console.error('Error sending message:', error)
     return NextResponse.json(
@@ -73,31 +85,59 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url)
     const conversationId = searchParams.get('conversationId')
 
-    // For now, return mock data
-    // Uncomment below when you have Prisma set up
+    await connectDB()
 
-    /*
-    const messages = await prisma.message.findMany({
-      where: { conversationId: conversationId || undefined },
-      include: { sender: true },
-      orderBy: { createdAt: 'asc' },
-    })
+    if (conversationId) {
+      // Get messages for a specific conversation
+      const messages = await Message.find({
+        $or: [
+          { sender: session.user.id, recipient: conversationId },
+          { sender: conversationId, recipient: session.user.id }
+        ]
+      })
+      .populate('sender', 'name username avatar')
+      .populate('recipient', 'name username avatar')
+      .sort({ createdAt: 1 })
+      .lean()
 
-    return NextResponse.json(messages)
-    */
+      return NextResponse.json({ messages })
+    } else {
+      // Get all conversations for the user
+      const conversations = await Conversation.find({
+        participants: session.user.id
+      })
+      .populate('participants', 'name username avatar')
+      .populate('lastMessage.sender', 'name username avatar')
+      .sort({ updatedAt: -1 })
+      .lean()
 
-    // Mock messages
-    const mockMessages = [
-      {
-        id: '1',
-        text: 'Hey! How are you?',
-        conversationId,
-        senderId: 'user1',
-        createdAt: new Date().toISOString(),
-      },
-    ]
+      // Add unread count for each conversation
+      const conversationsWithUnread = await Promise.all(
+        conversations.map(async (conv) => {
+          const unreadCount = await Message.countDocuments({
+            sender: { $ne: session.user.id },
+            recipient: session.user.id,
+            read: false,
+            $or: conv.participants.map((p: any) => ({
+              sender: p._id,
+              recipient: session.user.id
+            }))
+          })
 
-    return NextResponse.json(mockMessages)
+          const otherParticipant = conv.participants.find((p: any) => p._id.toString() !== session.user.id)
+
+          return {
+            _id: conv._id,
+            user: otherParticipant,
+            lastMessage: conv.lastMessage,
+            unreadCount,
+            updatedAt: conv.updatedAt
+          }
+        })
+      )
+
+      return NextResponse.json({ conversations: conversationsWithUnread })
+    }
   } catch (error) {
     console.error('Error fetching messages:', error)
     return NextResponse.json(

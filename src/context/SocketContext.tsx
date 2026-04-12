@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { useAuth } from './AuthContext'
+import { getSession } from 'next-auth/react'
 
 interface SocketContextType {
   socket: any | null
@@ -18,16 +19,13 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
 
   useEffect(() => {
-    // Socket.IO is currently disabled
-    // To enable: Set up a custom Next.js server with Socket.IO
-    // Uncomment below when ready:
-    
-    /*
     if (!user) return
 
     const { io } = require('socket.io-client')
-    
-    const newSocket = io('http://localhost:3000', {
+
+    const newSocket = io(process.env.NODE_ENV === 'production'
+      ? process.env.NEXT_PUBLIC_APP_URL || 'https://manny-gram.vercel.app'
+      : 'http://localhost:3000', {
       autoConnect: true,
       transports: ['websocket', 'polling']
     })
@@ -50,13 +48,19 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     })
 
     newSocket.on('new-message', (message: any) => {
-      // Handle incoming message
-      console.log('New message:', message)
+      // Handle incoming message - we'll need to update the messages state
+      console.log('New message received:', message)
+      // Emit a custom event that the messages page can listen to
+      window.dispatchEvent(new CustomEvent('new-message', { detail: message }))
     })
 
     newSocket.on('user-typing', ({ senderId, isTyping }: any) => {
       // Handle typing indicator
-      console.log('User typing:', senderId, isTyping)
+      window.dispatchEvent(new CustomEvent('user-typing', { detail: { senderId, isTyping } }))
+    })
+
+    newSocket.on('disconnect', () => {
+      console.log('Socket disconnected')
     })
 
     setSocket(newSocket)
@@ -64,14 +68,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     return () => {
       newSocket.disconnect()
     }
-    */
-
-    console.log('Socket.IO is disabled - requires custom server setup')
   }, [user])
 
   const sendMessage = (recipientId: string, content: string) => {
     if (!socket || !user) {
-      console.log('Socket.IO not configured - message not sent')
+      console.log('Socket not connected - message not sent')
       return
     }
 
@@ -85,7 +86,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
   const typing = (recipientId: string, isTyping: boolean) => {
     if (!socket || !user) {
-      console.log('Socket.IO not configured - typing indicator not sent')
+      console.log('Socket not connected - typing indicator not sent')
       return
     }
 
