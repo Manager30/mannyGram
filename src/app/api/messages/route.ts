@@ -78,8 +78,15 @@ export async function GET(req: Request) {
   } catch (error) {
     console.error('Error fetching messages:', error)
     return NextResponse.json(
-      { error: 'Failed to fetch messages' },
-      { status: 500 }
+      {
+        messages: [],
+        success: false,
+        error: 'Failed to fetch messages',
+      },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'public, max-age=30' }
+      }
     )
   }
 }

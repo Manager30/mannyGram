@@ -40,6 +40,17 @@ export async function GET() {
     })
   } catch (error: any) {
     console.error('Notifications error:', error)
-    return NextResponse.json({ error: 'Failed to fetch notifications' }, { status: 500 })
+    return NextResponse.json(
+      {
+        success: false,
+        notifications: [],
+        unreadCount: 0,
+        error: 'Failed to fetch notifications',
+      },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'public, max-age=30' }
+      }
+    )
   }
 }

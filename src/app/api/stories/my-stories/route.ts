@@ -31,6 +31,17 @@ export async function GET() {
     return NextResponse.json({ success: true, stories })
   } catch (error: any) {
     console.error('❌ Error fetching my stories:', error)
-    return NextResponse.json({ error: 'Failed to fetch my stories', details: error.message }, { status: 500 })
+    return NextResponse.json(
+      {
+        success: false,
+        stories: [],
+        error: 'Failed to fetch my stories',
+        details: error?.message || 'Unknown error'
+      },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'public, max-age=30' }
+      }
+    )
   }
 }
