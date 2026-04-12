@@ -19,76 +19,86 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
 
   useEffect(() => {
-    if (!user) return
+    // Socket.IO is only available in development
+    // In production (Vercel), use REST APIs instead
+    if (!user || process.env.NODE_ENV === 'production') {
+      console.log('Socket.IO disabled - using REST APIs instead')
+      return
+    }
 
-    const { io } = require('socket.io-client')
+    try {
+      const { io } = require('socket.io-client')
 
-    const newSocket = io(process.env.NODE_ENV === 'production'
-      ? process.env.NEXT_PUBLIC_APP_URL || 'https://manny-gram.vercel.app'
-      : 'http://localhost:3000', {
-      autoConnect: true,
-      transports: ['websocket', 'polling']
-    })
-
-    newSocket.on('connect', () => {
-      console.log('Socket connected')
-      newSocket.emit('user-online', user.id)
-    })
-
-    newSocket.on('user-status', ({ userId, status }: any) => {
-      setOnlineUsers(prev => {
-        const updated = new Set(prev)
-        if (status === 'online') {
-          updated.add(userId)
-        } else {
-          updated.delete(userId)
-        }
-        return updated
+      const newSocket = io('http://localhost:3000', {
+        autoConnect: true,
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        reconnectionAttempts: 5,
+        transports: ['websocket', 'polling']
       })
-    })
 
-    newSocket.on('new-message', (message: any) => {
-      // Handle incoming message - we'll need to update the messages state
-      console.log('New message received:', message)
-      // Emit a custom event that the messages page can listen to
-      window.dispatchEvent(new CustomEvent('new-message', { detail: message }))
-    })
+      newSocket.on('connect', () => {
+        console.log('Socket connected')
+        newSocket.emit('user-online', user.id)
+      })
 
-    newSocket.on('user-typing', ({ senderId, isTyping }: any) => {
-      // Handle typing indicator
-      window.dispatchEvent(new CustomEvent('user-typing', { detail: { senderId, isTyping } }))
-    })
+      newSocket.on('user-status', ({ userId, status }: any) => {
+        setOnlineUsers(prev => {
+          const updated = new Set(prev)
+          if (status === 'online') {
+            updated.add(userId)
+          } else {
+            updated.delete(userId)
+          }
+          return updated
+        })
+      })
 
-    newSocket.on('disconnect', () => {
-      console.log('Socket disconnected')
-    })
+      newSocket.on('new-message', (message: any) => {
+        console.log('New message received:', message)
+        window.dispatchEvent(new CustomEvent('new-message', { detail: message }))
+      })
 
-    setSocket(newSocket)
+      newSocket.on('user-typing', ({ senderId, isTyping }: any) => {
+        window.dispatchEvent(new CustomEvent('user-typing', { detail: { senderId, isTyping } }))
+      })
 
-    return () => {
-      newSocket.disconnect()
+      newSocket.on('disconnect', () => {
+        console.log('Socket disconnected')
+      })
+
+      newSocket.on('connect_error', (error: any) => {
+        console.warn('Socket connection error:', error)
+      })
+
+      setSocket(newSocket)
+
+      return () => {
+        newSocket.disconnect()
+      }
+    } catch (error) {
+      console.warn('Socket.IO not available:', error)
     }
   }, [user])
 
   const sendMessage = (recipientId: string, content: string) => {
-    if (!socket || !user) {
-      console.log('Socket not connected - message not sent')
-      return
-    }
+    if (!user) return
 
-    socket.emit('send-message', {
-      sender: user.id,
-      recipient: recipientId,
-      content,
-      createdAt: new Date()
-    })
+    // Only use socket if available (development)
+    if (socket) {
+      socket.emit('send-message', {
+        sender: user.id,
+        recipient: recipientId,
+        content,
+        createdAt: new Date()
+      })
+    }
+    // In production, the messages page will use REST APIs
   }
 
   const typing = (recipientId: string, isTyping: boolean) => {
-    if (!socket || !user) {
-      console.log('Socket not connected - typing indicator not sent')
-      return
-    }
+    if (!user || !socket) return
 
     socket.emit('typing', {
       recipientId,

@@ -41,6 +41,7 @@ export default function MessagesPage() {
   const inputRef = useRef<HTMLInputElement>(null)
   const pollRef = useRef<NodeJS.Timeout | null>(null)
   const { socket, sendMessage: socketSendMessage, typing: socketTyping, onlineUsers } = useSocket()
+  const isProduction = typeof window !== 'undefined' && process.env.NODE_ENV === 'production'
 
   const [conversations, setConversations] = useState<any[]>([])
   const [selectedUser, setSelectedUser] = useState<any>(null)
@@ -160,19 +161,23 @@ export default function MessagesPage() {
     if (selectedUserId) {
       loadUser(selectedUserId)
       loadMessages(selectedUserId)
-      // Remove polling - use socket events instead
+      // On production, use polling; on development, socket events will handle updates
+      if (isProduction) {
+        startPolling(selectedUserId)
+      }
     } else {
       if (pollRef.current) clearInterval(pollRef.current)
     }
-  }, [selectedUserId, loadUser, loadMessages])
+  }, [selectedUserId, loadUser, loadMessages, startPolling, isProduction])
 
-  // Socket event listeners
+  // Socket event listeners (development only)
   useEffect(() => {
+    if (isProduction) return
+
     const handleNewMessage = (event: CustomEvent) => {
       const message = event.detail
       if (message.sender === selectedUserId || message.recipient === currentUserId) {
         setMessages(prev => {
-          // Check if message already exists
           const exists = prev.some(m => m._id === message._id || 
             (m.sender === message.sender && m.content === message.content && 
              Math.abs(new Date(m.createdAt).getTime() - new Date(message.createdAt).getTime()) < 1000))
@@ -200,7 +205,7 @@ export default function MessagesPage() {
       window.removeEventListener('new-message', handleNewMessage as EventListener)
       window.removeEventListener('user-typing', handleUserTyping as EventListener)
     }
-  }, [selectedUserId, currentUserId, scrollToBottom, loadConversations])
+  }, [selectedUserId, currentUserId, scrollToBottom, loadConversations, isProduction])
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -224,40 +229,23 @@ export default function MessagesPage() {
     setTimeout(scrollToBottom, 50)
 
     try {
-      // Use socket for real-time messaging
-      if (socket) {
-        socketSendMessage(selectedUserId, text)
-        // Remove optimistic message and add real one
-        setMessages(prev => prev.filter(m => m._id !== tempId))
-        const realMessage = {
-          _id: Date.now().toString(),
-          sender: currentUserId,
-          recipient: selectedUserId,
-          content: text,
-          read: false,
-          createdAt: new Date().toISOString()
-        }
-        setMessages(prev => [...prev, realMessage])
+      // Use REST API (works on Vercel)
+      const res = await fetch('/api/messages/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient: selectedUserId, content: text })
+      })
+
+      const data = await res.json()
+
+      if (res.ok && data.message) {
+        setMessages(prev =>
+          prev.map(m => (m._id === tempId ? data.message : m))
+        )
         loadConversations()
       } else {
-        // Fallback to API if socket not available
-        const res = await fetch('/api/messages/send', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ recipient: selectedUserId, content: text })
-        })
-
-        const data = await res.json()
-
-        if (res.ok && data.message) {
-          setMessages(prev =>
-            prev.map(m => (m._id === tempId ? data.message : m))
-          )
-          loadConversations()
-        } else {
-          setMessages(prev => prev.filter(m => m._id !== tempId))
-          console.error('Send failed:', data.error)
-        }
+        setMessages(prev => prev.filter(m => m._id !== tempId))
+        console.error('Send failed:', data.error)
       }
     } catch (err) {
       setMessages(prev => prev.filter(m => m._id !== tempId))
