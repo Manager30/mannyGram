@@ -20,9 +20,8 @@ export default function ExplorePage() {
   const [entArticles, setEntArticles] = useState<any[]>([])
   const [sportsScores, setSportsScores] = useState<any[]>([])
   const [followingUsers, setFollowingUsers] = useState<Set<string>>(new Set())
-  const [globalTrends, setGlobalTrends] = useState<any[]>([])
-  const [lastUpdated, setLastUpdated] = useState<Date>(new Date())
-  const [sportsLastUpdated, setSportsLastUpdated] = useState<string>('')
+  const [selectedArticle, setSelectedArticle] = useState<any>(null)
+  const [articleModalOpen, setArticleModalOpen] = useState(false)
 
   const safeJson = async (res: Response) => {
     try { return await res.json() } catch { return null }
@@ -113,8 +112,14 @@ export default function ExplorePage() {
     } catch {}
   }
 
-  const handleSearch = () => {
-    if (searchQuery.trim()) router.push(`/search?q=${encodeURIComponent(searchQuery)}`)
+  const openArticle = (article: any) => {
+    setSelectedArticle(article)
+    setArticleModalOpen(true)
+  }
+
+  const closeArticle = () => {
+    setSelectedArticle(null)
+    setArticleModalOpen(false)
   }
 
   const tabs = [
@@ -252,10 +257,8 @@ export default function ExplorePage() {
                     <p className="text-center py-10 text-gray-500">Loading news...</p>
                   ) : (
                     newsArticles.map((article, i) => (
-                      <motion.a key={article.id}
-                        href={article.url !== '#' ? article.url : undefined}
-                        target={article.url !== '#' ? '_blank' : undefined}
-                        rel="noopener noreferrer"
+                      <motion.div key={article.id}
+                        onClick={() => openArticle(article)}
                         initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.05 }}
                         className="block group bg-[#0d0d0d] border border-white/5 rounded-2xl overflow-hidden hover:border-white/20 transition-all cursor-pointer"
@@ -273,7 +276,7 @@ export default function ExplorePage() {
                           <h3 className="font-black text-sm md:text-base mb-1 group-hover:text-purple-400 transition-colors line-clamp-2">{article.title}</h3>
                           <p className="text-xs text-gray-400 line-clamp-2">{article.description}</p>
                         </div>
-                      </motion.a>
+                      </motion.div>
                     ))
                   )}
                 </motion.div>
@@ -386,10 +389,8 @@ export default function ExplorePage() {
                     <p className="text-center py-10 text-gray-500">Loading entertainment...</p>
                   ) : (
                     entArticles.map((article, i) => (
-                      <motion.a key={article.id}
-                        href={article.url !== '#' ? article.url : undefined}
-                        target={article.url !== '#' ? '_blank' : undefined}
-                        rel="noopener noreferrer"
+                      <motion.div key={article.id}
+                        onClick={() => openArticle(article)}
                         initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: i * 0.05 }}
                         className="block group bg-gradient-to-br from-pink-500/10 to-purple-500/10 border border-white/10 rounded-2xl overflow-hidden hover:border-white/20 transition-all cursor-pointer"
@@ -408,7 +409,7 @@ export default function ExplorePage() {
                           <h3 className="font-black text-sm md:text-base mb-1 group-hover:text-pink-400 transition-colors line-clamp-2">{article.title}</h3>
                           <p className="text-xs text-gray-400 line-clamp-2">{article.description}</p>
                         </div>
-                      </motion.a>
+                      </motion.div>
                     ))
                   )}
                 </motion.div>
@@ -471,6 +472,64 @@ export default function ExplorePage() {
           )}
         </div>
       </div>
+
+      {/* Article Modal */}
+      <AnimatePresence>
+        {articleModalOpen && selectedArticle && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={closeArticle}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-[#0d0d0d] border border-white/10 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between p-4 border-b border-white/10">
+                <div className="flex items-center gap-2">
+                  <button onClick={closeArticle} className="p-2 hover:bg-white/5 rounded-full transition">
+                    <ArrowLeft size={20} />
+                  </button>
+                  <div>
+                    <h2 className="font-black text-lg">{selectedArticle.source}</h2>
+                    <p className="text-xs text-gray-500">
+                      {formatDistanceToNow(new Date(selectedArticle.publishedAt), { addSuffix: true })}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => window.open(selectedArticle.url, '_blank')}
+                  className="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white text-sm font-bold rounded-full transition"
+                >
+                  Read Full Article
+                </button>
+              </div>
+
+              {/* Modal Content */}
+              <div className="p-4 overflow-y-auto max-h-[calc(90vh-120px)]">
+                {selectedArticle.image && (
+                  <div className="aspect-video overflow-hidden rounded-xl mb-4">
+                    <img src={selectedArticle.image} alt={selectedArticle.title} className="w-full h-full object-cover" />
+                  </div>
+                )}
+                <h1 className="font-black text-xl md:text-2xl mb-4 text-white">{selectedArticle.title}</h1>
+                <p className="text-gray-300 leading-relaxed">{selectedArticle.description}</p>
+                {selectedArticle.content && (
+                  <div className="mt-4 pt-4 border-t border-white/10">
+                    <p className="text-gray-400 text-sm leading-relaxed">{selectedArticle.content}</p>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <style jsx global>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
