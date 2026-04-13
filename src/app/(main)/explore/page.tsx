@@ -19,6 +19,9 @@ export default function ExplorePage() {
   const [newsArticles, setNewsArticles] = useState<any[]>([])
   const [entArticles, setEntArticles] = useState<any[]>([])
   const [sportsScores, setSportsScores] = useState<any[]>([])
+  const [globalTrends, setGlobalTrends] = useState<any[]>([])
+  const [lastUpdated, setLastUpdated] = useState<Date>(new Date())
+  const [sportsLastUpdated, setSportsLastUpdated] = useState<string>('')
   const [followingUsers, setFollowingUsers] = useState<Set<string>>(new Set())
   const [selectedArticle, setSelectedArticle] = useState<any>(null)
   const [articleModalOpen, setArticleModalOpen] = useState(false)
@@ -104,12 +107,18 @@ export default function ExplorePage() {
     try {
       const res = await fetch(`/api/users/${userId}/follow`, { method: 'POST' })
       const data = await safeJson(res)
-      if (data?.success) {
+      if (data?.following !== undefined) {
         const updated = new Set(followingUsers)
-        data.isFollowing ? updated.add(userId) : updated.delete(userId)
+        if (data.following) {
+          updated.add(userId)
+        } else {
+          updated.delete(userId)
+        }
         setFollowingUsers(updated)
       }
-    } catch {}
+    } catch (error) {
+      console.error('Follow failed:', error)
+    }
   }
 
   const openArticle = (article: any) => {
@@ -120,6 +129,12 @@ export default function ExplorePage() {
   const closeArticle = () => {
     setSelectedArticle(null)
     setArticleModalOpen(false)
+  }
+
+  const handleSearch = () => {
+    if (searchQuery.trim()) {
+      router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`)
+    }
   }
 
   const tabs = [
@@ -223,7 +238,7 @@ export default function ExplorePage() {
                         key={trend.id}
                         initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.04 }}
-                        onClick={() => trend.url ? window.open(trend.url, '_blank') : router.push(`/search?q=${encodeURIComponent(trend.topic)}`)}
+                        onClick={() => openArticle(trend)}
                         className="w-full relative group overflow-hidden bg-[#0d0d0d] border border-white/5 rounded-2xl p-5 text-left hover:border-white/20 transition-all"
                       >
                         <div className="flex items-start gap-3">
@@ -497,15 +512,18 @@ export default function ExplorePage() {
                     <ArrowLeft size={20} />
                   </button>
                   <div>
-                    <h2 className="font-black text-lg">{selectedArticle.source}</h2>
-                    <p className="text-xs text-gray-500">
-                      {formatDistanceToNow(new Date(selectedArticle.publishedAt), { addSuffix: true })}
-                    </p>
+                    <h2 className="font-black text-lg">{selectedArticle.source || selectedArticle.category || 'Preview'}</h2>
+                    {selectedArticle.publishedAt ? (
+                      <p className="text-xs text-gray-500">
+                        {formatDistanceToNow(new Date(selectedArticle.publishedAt), { addSuffix: true })}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
                 <button
-                  onClick={() => window.open(selectedArticle.url, '_blank')}
-                  className="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white text-sm font-bold rounded-full transition"
+                  onClick={() => selectedArticle.url && window.open(selectedArticle.url, '_blank')}
+                  disabled={!selectedArticle.url}
+                  className={`px-4 py-2 text-white text-sm font-bold rounded-full transition ${selectedArticle.url ? 'bg-purple-500 hover:bg-purple-600' : 'bg-white/10 text-gray-500 cursor-not-allowed'}`}
                 >
                   Read Full Article
                 </button>
@@ -515,11 +533,11 @@ export default function ExplorePage() {
               <div className="p-4 overflow-y-auto max-h-[calc(90vh-120px)]">
                 {selectedArticle.image && (
                   <div className="aspect-video overflow-hidden rounded-xl mb-4">
-                    <img src={selectedArticle.image} alt={selectedArticle.title} className="w-full h-full object-cover" />
+                    <img src={selectedArticle.image} alt={selectedArticle.title || selectedArticle.topic} className="w-full h-full object-cover" />
                   </div>
                 )}
-                <h1 className="font-black text-xl md:text-2xl mb-4 text-white">{selectedArticle.title}</h1>
-                <p className="text-gray-300 leading-relaxed">{selectedArticle.description}</p>
+                <h1 className="font-black text-xl md:text-2xl mb-4 text-white">{selectedArticle.title || selectedArticle.topic}</h1>
+                <p className="text-gray-300 leading-relaxed">{selectedArticle.description || selectedArticle.content || 'No preview available.'}</p>
                 {selectedArticle.content && (
                   <div className="mt-4 pt-4 border-t border-white/10">
                     <p className="text-gray-400 text-sm leading-relaxed">{selectedArticle.content}</p>

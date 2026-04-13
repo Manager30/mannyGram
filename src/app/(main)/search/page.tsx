@@ -62,9 +62,9 @@ export default function SearchPage() {
       const res = await fetch(`/api/users/${userId}/follow`, { method: 'POST' })
       const data = await res.json()
       
-      if (data.success) {
+      if (data.following !== undefined) {
         const newFollowing = new Set(followingUsers)
-        if (data.isFollowing) {
+        if (data.following) {
           newFollowing.add(userId)
         } else {
           newFollowing.delete(userId)

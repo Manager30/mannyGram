@@ -94,13 +94,13 @@ export default function MessagesPage() {
       const res = await fetch(`/api/users/${userId}`)
       if (res.ok) {
         const data = await res.json()
-        setSelectedUser(data.user)
+        setSelectedUser(data.user || data)
         return
       }
       const res2 = await fetch(`/api/user/${userId}`)
       if (res2.ok) {
         const data = await res2.json()
-        setSelectedUser(data.user)
+        setSelectedUser(data.user || data)
       }
     } catch (e) {
       console.error('User load error:', e)
