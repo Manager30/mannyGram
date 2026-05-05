@@ -1,11 +1,49 @@
-const { createServer } = require('http')
-const { parse } = require('url')
-const next = require('next')
-const { Server } = require('socket.io')
+import dotenv from 'dotenv'
+import net from 'net'
+import { createServer } from 'http'
+import { parse } from 'url'
+import { resolve } from 'path'
+import next from 'next'
+import { Server } from 'socket.io'
+import connectDB from './lib/mongodb.ts'
+import Message from './lib/models/Message.ts'
+
+dotenv.config({ path: resolve(process.cwd(), '.env.local') })
 
 const dev = process.env.NODE_ENV !== 'production'
 const hostname = 'localhost'
-const port = 3000
+const startPort = parseInt(process.env.PORT || '3000', 10)
+let port = Number.isNaN(startPort) ? 3000 : startPort
+
+async function findAvailablePort(start, maxAttempts = 10) {
+  let currentPort = start
+
+  while (currentPort < start + maxAttempts) {
+    const isAvailable = await new Promise((resolve) => {
+      const tester = net.createServer()
+        .once('error', (err) => {
+          tester.close(() => resolve(false))
+        })
+        .once('listening', () => {
+          tester.close(() => resolve(true))
+        })
+        .listen(currentPort, hostname)
+    })
+
+    if (isAvailable) {
+      return currentPort
+    }
+
+    currentPort += 1
+  }
+
+  throw new Error('Unable to bind to a free port after multiple retries')
+}
+
+const resolvedPort = await findAvailablePort(port)
+port = resolvedPort
+process.env.PORT = String(port)
+process.env.NEXTAUTH_URL = `http://${hostname}:${port}`
 
 const app = next({ dev, hostname, port })
 const handle = app.getRequestHandler()
@@ -44,9 +82,6 @@ app.prepare().then(() => {
 
       try {
         // Save message to database
-        const connectDB = require('./lib/mongodb').default
-        const Message = require('./lib/models/Message').default
-
         await connectDB()
 
         const message = new Message({
@@ -79,12 +114,6 @@ app.prepare().then(() => {
         socket.emit('message-sent', { success: false, error: error.message })
       }
     })
-          createdAt: new Date()
-        })
-      }
-
-      socket.emit('message-sent', { success: true })
-    })
 
     socket.on('typing', ({ recipientId, isTyping, senderId }) => {
       const recipientSocketId = onlineUsers.get(recipientId)
@@ -105,8 +134,7 @@ app.prepare().then(() => {
     })
   })
 
-  server.listen(port, (err) => {
-    if (err) throw err
-    console.log(`> Ready on http://${hostname}:${port}`)
-  })
+  server.listen(port, () => {
+      console.log(`> Ready on http://${hostname}:${port}`)
+    })
 })

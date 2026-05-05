@@ -192,8 +192,8 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
       const r = await fetch(`/api/stories/${currentStory._id}/like`, { method: 'POST' })
       if (r.ok) {
         const d = await r.json()
-        setIsLiked(d.isLiked)
-        setLikeCount(d.likeCount)
+        setIsLiked(d.isLiked ?? d.liked ?? newLiked)
+        setLikeCount(d.likeCount ?? likeCount)
       }
     } catch {
       setIsLiked(!newLiked)

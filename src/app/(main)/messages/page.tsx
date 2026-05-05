@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
+import { CallButtons } from '@/components/calling/CallButtons'
 import { useSocket } from '@/context/SocketContext'
 
 function HeartBurst({ show }: { show: boolean }) {
@@ -390,9 +391,9 @@ export default function MessagesPage() {
             <header className="h-16 px-5 flex items-center justify-between border-b border-white/[0.06] bg-[#0d0d0d]/80 backdrop-blur-xl shrink-0">
               <div className="flex items-center gap-3">
                 <button 
-                  onClick={() => router.push('/messages')} 
-                  className="lg:hidden p-1 text-gray-400 hover:text-white"
-                  aria-label="Back"
+                  onClick={() => router.push('/')} 
+                  className="p-1 text-gray-400 hover:text-white"
+                  aria-label="Back to Home"
                 >
                   <ArrowLeft size={22} />
                 </button>
@@ -412,12 +413,11 @@ export default function MessagesPage() {
                 </button>
               </div>
               <div className="flex items-center gap-1">
-                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Call">
-                  <Phone size={19} />
-                </button>
-                <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Video call">
-                  <Video size={20} />
-                </button>
+                <CallButtons 
+                  userId={selectedUser._id} 
+                  userName={selectedUser.name} 
+                  userAvatar={selectedUser.avatar} 
+                />
                 <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Info">
                   <Info size={20} />
                 </button>

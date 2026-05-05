@@ -12,10 +12,11 @@ interface Notification {
     username: string
     avatar: string
   }
-  type: 'like' | 'comment' | 'follow' | 'mention' | 'story_view'
+  type: 'like' | 'comment' | 'follow' | 'mention' | 'story_view' | 'story_like'
   post?: {
     content: string
   }
+  story?: string
   comment?: string
   read: boolean
   createdAt: string
@@ -32,6 +33,13 @@ export default function NotificationsDropdown() {
     if (isOpen) {
       loadNotifications()
     }
+  }, [isOpen])
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (isOpen) loadNotifications()
+    }, 10000)
+    return () => clearInterval(interval)
   }, [isOpen])
 
   useEffect(() => {
@@ -96,6 +104,8 @@ export default function NotificationsDropdown() {
         return <UserPlus size={18} className="text-purple-500" />
       case 'story_view':
         return <Eye size={18} className="text-green-500" />
+      case 'story_like':
+        return <Heart size={18} className="text-pink-400" fill="currentColor" />
       default:
         return <Bell size={18} className="text-gray-500" />
     }
@@ -111,6 +121,8 @@ export default function NotificationsDropdown() {
         return 'started following you'
       case 'story_view':
         return 'viewed your story'
+      case 'story_like':
+        return 'liked your story'
       default:
         return 'sent you a notification'
     }

@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { ArrowLeft, Heart, MessageCircle, Repeat2, Send, Loader2 } from 'lucide-react'
-import Image from 'next/image'
+import { ArrowLeft, Heart, Repeat2, Send, Loader2 } from 'lucide-react'
 import Link from 'next/link'
+import CommentSection from '@/components/feed/CommentSection'
 
 interface Comment {
   _id: string
@@ -14,9 +14,10 @@ interface Comment {
     username: string
     avatar?: string
   }
-  content: string
+  text?: string
+  content?: string
   createdAt: string
-  likes: string[]
+  likes?: string[]
 }
 
 interface Post {
@@ -51,28 +52,12 @@ export default function PostPage() {
   const [post, setPost] = useState<Post | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [commentText, setCommentText] = useState('')
-  const [submittingComment, setSubmittingComment] = useState(false)
   const [isLiked, setIsLiked] = useState(false)
   const [likeCount, setLikeCount] = useState(0)
-  const [currentUserId, setCurrentUserId] = useState('')
 
   useEffect(() => {
-    if (postId) {
-      fetchPost()
-      fetchCurrentUser()
-    }
+    if (postId) fetchPost()
   }, [postId])
-
-  const fetchCurrentUser = async () => {
-    try {
-      const res = await fetch('/api/auth/me')
-      if (res.ok) {
-        const data = await res.json()
-        setCurrentUserId(data.user?._id || data.user?.id || '')
-      }
-    } catch {}
-  }
 
   const fetchPost = async () => {
     try {
@@ -80,7 +65,7 @@ export default function PostPage() {
       const res = await fetch(`/api/posts/${postId}`)
       if (!res.ok) throw new Error('Post not found')
       const data = await res.json()
-      const p = data.post
+      const p = data.post || data
       setPost(p)
       setLikeCount(p.likes?.length || 0)
       // Check if current user liked
@@ -116,22 +101,6 @@ export default function PostPage() {
     }
   }
 
-  const handleComment = async () => {
-    if (!commentText.trim() || submittingComment) return
-    setSubmittingComment(true)
-    try {
-      const res = await fetch(`/api/posts/${postId}/comment`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: commentText.trim() })
-      })
-      if (res.ok) {
-        setCommentText('')
-        fetchPost() // Refresh to show new comment
-      }
-    } catch {}
-    finally { setSubmittingComment(false) }
-  }
 
   if (loading) {
     return (
@@ -166,7 +135,7 @@ export default function PostPage() {
         <div className="border-b border-white/10 p-4">
           {/* Author */}
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center font-bold text-lg flex-shrink-0 overflow-hidden">
+            <div className="w-12 h-12 rounded-full bg-linear-to-br from-purple-500 to-pink-500 flex items-center justify-center font-bold text-lg shrink-0 overflow-hidden">
               {post.author?.avatar
                 ? <img src={post.author.avatar} alt="" className="w-full h-full object-cover" />
                 : post.author?.name?.[0]?.toUpperCase()
@@ -191,7 +160,7 @@ export default function PostPage() {
           {/* Image */}
           {post.image && (
             <div className="rounded-2xl overflow-hidden mb-4 border border-white/10">
-              <img src={post.image} alt="" className="w-full object-cover max-h-[500px]" />
+              <img src={post.image} alt="" className="w-full object-cover max-h-125" />
             </div>
           )}
 
@@ -225,62 +194,7 @@ export default function PostPage() {
           </div>
         </div>
 
-        {/* Comment Input */}
-        <div className="border-b border-white/10 p-4 flex gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center font-bold flex-shrink-0">
-            U
-          </div>
-          <div className="flex-1 flex gap-2">
-            <input
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleComment() } }}
-              placeholder="Post your reply..."
-              className="flex-1 bg-white/5 border border-white/10 rounded-full px-4 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-white/30 transition-colors"
-            />
-            <button
-              onClick={handleComment}
-              disabled={!commentText.trim() || submittingComment}
-              className="px-4 py-2.5 bg-blue-500 hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed rounded-full font-bold text-sm transition-colors flex items-center gap-1.5"
-            >
-              {submittingComment ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-              Reply
-            </button>
-          </div>
-        </div>
-
-        {/* Comments */}
-        <div className="divide-y divide-white/10">
-          {post.comments?.length === 0 && (
-            <div className="p-8 text-center text-white/30 text-sm">
-              No comments yet. Be the first to reply!
-            </div>
-          )}
-          {post.comments?.map((comment) => (
-            <div key={comment._id} className="p-4 flex gap-3 hover:bg-white/2 transition-colors">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
-                {comment.user?.avatar
-                  ? <img src={comment.user.avatar} alt="" className="w-full h-full object-cover" />
-                  : comment.user?.name?.[0]?.toUpperCase()
-                }
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="font-bold text-sm">{comment.user?.name}</span>
-                  <span className="text-white/40 text-sm">@{comment.user?.username}</span>
-                  <span className="text-white/30 text-xs">· {getTimeAgo(comment.createdAt)}</span>
-                </div>
-                <p className="text-sm text-white/90 leading-relaxed">{comment.content}</p>
-                <div className="flex items-center gap-1 mt-2">
-                  <button className="flex items-center gap-1 text-white/30 hover:text-red-400 transition-colors text-xs">
-                    <Heart size={13} />
-                    <span>{comment.likes?.length || 0}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <CommentSection postId={postId} initialComments={post.comments || []} />
 
       </div>
     </div>

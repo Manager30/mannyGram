@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import InstagramStories from '@/components/InstagramStories'
+import PostCard from '@/components/feed/PostCard'
 
 export default function HomePage() {
   const { user, loading, logout } = useAuth()
@@ -26,6 +27,31 @@ export default function HomePage() {
   const [postContent, setPostContent] = useState('')
   const [showAccountMenu, setShowAccountMenu] = useState(false)
   const [showPostModal, setShowPostModal] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [previewImage, setPreviewImage] = useState('')
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [postError, setPostError] = useState('')
+  const [quoteSource, setQuoteSource] = useState<any | null>(null)
+  const galleryInputRef = useRef<HTMLInputElement | null>(null)
+  const cameraInputRef = useRef<HTMLInputElement | null>(null)
+  const maxChars = 280
+
+  const resetPostForm = () => {
+    setPostContent('')
+    setSelectedFile(null)
+    setPreviewImage('')
+    setPostError('')
+    setUploadingImage(false)
+    setQuoteSource(null)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (previewImage) {
+        URL.revokeObjectURL(previewImage)
+      }
+    }
+  }, [previewImage])
 
   useEffect(() => {
     // Check NextAuth session status first (more reliable than waiting for user)
@@ -71,40 +97,72 @@ export default function HomePage() {
       addNotification('⚠️ Post cannot be empty!')
       return
     }
-    
+
+    setPostError('')
+    setUploadingImage(true)
+
     try {
+      let imageUrl: string | undefined
+
+      if (selectedFile) {
+        const uploadForm = new FormData()
+        uploadForm.append('file', selectedFile)
+        const uploadRes = await fetch('/api/upload', {
+          method: 'POST',
+          body: uploadForm
+        })
+        const uploadData = await uploadRes.json()
+        if (!uploadRes.ok) {
+          setPostError(uploadData.error || 'Image upload failed')
+          return
+        }
+        imageUrl = uploadData.url
+      }
+
       const res = await fetch('/api/posts/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: postContent.trim(), authorId: user.id })
+        body: JSON.stringify({
+          content: postContent.trim(),
+          image: imageUrl,
+          quotePostId: quoteSource?._id,
+        })
       })
 
       if (res.ok) {
         setPostContent('')
+        setSelectedFile(null)
+        setPreviewImage('')
+        setQuoteSource(null)
         setShowPostModal(false)
-        addNotification('Post published! 🚀')
+        addNotification(quoteSource ? 'Quoted post successfully!' : 'Post published! 🚀')
         loadPosts()
+      } else {
+        const data = await res.json()
+        setPostError(data.error || 'Failed to create post')
       }
     } catch (error) {
-      addNotification('Failed to create post')
+      console.error('Create post error:', error)
+      setPostError('Failed to create post')
+    } finally {
+      setUploadingImage(false)
     }
   }
 
-  const handleLike = async (postId: string) => {
-    try {
-      const res = await fetch(`/api/posts/${postId}/like`, { method: 'POST' })
-      const data = await res.json()
-      
-      if (data.success) {
-        setPosts(posts.map(p => 
-          p._id === postId 
-            ? { ...p, likes: data.liked ? [...p.likes, user?.id] : p.likes.filter((id: string) => id !== user?.id) }
-            : p
-        ))
-      }
-    } catch (error) {
-      console.error('Like error:', error)
-    }
+  const handlePostCardLikeToggle = (postId: string, newLiked: boolean, newCount: number) => {
+    setPosts(prevPosts => prevPosts.map(post => {
+      if (post._id !== postId) return post
+      const likes = newLiked
+        ? Array.from(new Set([...(post.likes || []), user?.id]))
+        : (post.likes || []).filter((id: string) => id !== user?.id)
+      return { ...post, likes, likeCount: newCount }
+    }))
+  }
+
+  const handleQuote = (post: any) => {
+    setQuoteSource(post)
+    setShowPostModal(true)
+    setPostContent('')
   }
 
   const navItems = [
@@ -163,7 +221,7 @@ export default function HomePage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={() => setShowPostModal(false)}
+            onClick={() => { resetPostForm(); setShowPostModal(false) }}
           >
             <motion.div 
               initial={{ scale: 0.9, y: 20 }}
@@ -173,32 +231,122 @@ export default function HomePage() {
               onClick={e => e.stopPropagation()}
             >
               <div className="p-6 border-b border-white/5 flex items-center justify-between">
-                <h2 className="text-xl font-black">Create Post</h2>
-                <button onClick={() => setShowPostModal(false)} className="p-2 hover:bg-white/5 rounded-full">
+                <div>
+                  <h2 className="text-xl font-black">{quoteSource ? 'Quote Post' : 'Create Post'}</h2>
+                  <p className="text-sm text-gray-400">
+                    {quoteSource ? 'Add your thoughts before sharing the quoted post.' : 'Post a beautiful update with photos from your gallery or camera.'}
+                  </p>
+                </div>
+                <button onClick={() => { resetPostForm(); setShowPostModal(false) }} className="p-2 hover:bg-white/5 rounded-full">
                   <X size={20} />
                 </button>
               </div>
               <div className="p-6">
                 <div className="flex gap-4">
-                  <img src={user.avatar} className="w-12 h-12 rounded-full" />
+                  <img src={user.avatar} className="w-12 h-12 rounded-full border border-white/10 shadow-lg" />
                   <textarea
                     value={postContent}
                     onChange={(e) => setPostContent(e.target.value)}
-                    placeholder="What's enchanting you today? ✨"
+                    placeholder="What’s happening?"
                     className="flex-1 bg-transparent text-xl outline-none resize-none placeholder-gray-600 min-h-[150px]"
                     autoFocus
                   />
                 </div>
+
+                {quoteSource && (
+                  <div className="mt-4 rounded-3xl border border-white/10 bg-white/5 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-bold text-white">{quoteSource.author.name}</p>
+                        <p className="text-xs text-gray-400">@{quoteSource.author.username}</p>
+                      </div>
+                      <button
+                        onClick={() => setQuoteSource(null)}
+                        className="text-gray-400 hover:text-white"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                    <p className="mt-3 text-sm text-gray-200 whitespace-pre-wrap">{quoteSource.content}</p>
+                    {quoteSource.image && (
+                      <img
+                        src={quoteSource.image}
+                        alt="Quoted preview"
+                        className="mt-3 w-full rounded-2xl object-cover"
+                      />
+                    )}
+                  </div>
+                )}
+
+                {previewImage && (
+                  <div className="relative mt-5 rounded-3xl overflow-hidden border border-white/10 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
+                    <img src={previewImage} alt="Preview" className="w-full h-[320px] object-cover" />
+                    <button
+                      onClick={() => { setSelectedFile(null); setPreviewImage('') }}
+                      className="absolute top-3 right-3 bg-black/70 p-2 rounded-full hover:bg-black/90 transition"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                )}
+
+                {postError && <p className="mt-4 text-sm text-red-400">{postError}</p>}
               </div>
-              <div className="p-6 pt-0 flex justify-end">
-                <button 
-                  onClick={handlePost}
-                  disabled={!postContent.trim()}
-                  className="px-8 py-3 bg-blue-600 rounded-full font-bold hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                >
-                  Post
-                </button>
+              <div className="px-6 pb-6 flex flex-col gap-4">
+                <div className="flex flex-col md:flex-row gap-3">
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-3 text-sm font-semibold transition hover:bg-white/10"
+                  >
+                    <span>Upload from Gallery</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-full border border-white/10 bg-gradient-to-r from-blue-500 to-sky-500 px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110"
+                  >
+                    <span>Open Camera</span>
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <span className={`text-xs uppercase tracking-[0.3em] ${postContent.length > maxChars ? 'text-rose-400' : 'text-gray-500'}`}>
+                    {Math.max(0, maxChars - postContent.length)} characters remaining
+                  </span>
+                  <button
+                    onClick={handlePost}
+                    disabled={!postContent.trim() || uploadingImage || postContent.length > maxChars}
+                    className="rounded-full bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-3 text-sm font-bold text-white shadow-[0_20px_80px_rgba(168,85,247,0.35)] transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {uploadingImage ? 'Posting…' : 'Post'}
+                  </button>
+                </div>
               </div>
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  setSelectedFile(file)
+                  setPreviewImage(URL.createObjectURL(file))
+                }}
+              />
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  setSelectedFile(file)
+                  setPreviewImage(URL.createObjectURL(file))
+                }}
+              />
             </motion.div>
           </motion.div>
         )}
@@ -379,7 +527,6 @@ export default function HomePage() {
               ))}
             </div>
           </div>
-
           {/* ✅ INSTAGRAM STORIES COMPONENT - WORKING! */}
           <InstagramStories />
 
@@ -403,65 +550,25 @@ export default function HomePage() {
               </div>
             ) : (
               posts.map((post) => (
-                <motion.article 
+                <PostCard
                   key={post._id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="p-6 cursor-pointer transition-all relative group"
-                  onClick={() => router.push(`/post/${post._id}`)}
-                >
-                  {/* GLASSMORPHISM EFFECT */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-white/[0.03] to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl pointer-events-none backdrop-blur-sm" />
-                  
-                  <div className="flex gap-4 relative z-10">
-                    <motion.img 
-                      whileHover={{ scale: 1.1, rotate: 5 }}
-                      src={post.author.avatar}
-                      alt={post.author.name}
-                      className="w-12 h-12 rounded-full flex-shrink-0 border-2 border-purple-500/30 shadow-lg cursor-pointer"
-                      onClick={(e) => { e.stopPropagation(); router.push(`/profile/${post.author._id}`); }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-bold hover:underline">{post.author.name}</span>
-                        {post.author.isVerified && <CheckCircle2 size={16} className="text-blue-400" />}
-                        <span className="text-gray-500 text-sm">
-                          · {formatDistanceToNow(new Date(post.createdAt), { addSuffix: true })}
-                        </span>
-                      </div>
-                      
-                      <p className="text-gray-200 text-[15px] leading-relaxed mb-3 whitespace-pre-wrap">
-                        {post.content}
-                      </p>
-                      
-                      {post.image && (
-                        <motion.img 
-                          whileHover={{ scale: 1.02 }}
-                          src={post.image}
-                          alt="Post"
-                          className="w-full rounded-2xl border border-white/10 shadow-lg mb-3"
-                        />
-                      )}
-                      
-                      <div className="flex justify-between max-w-md text-gray-500">
-                        <Action 
-                          Icon={MessageCircle} 
-                          count={post.comments?.length || 0} 
-                          onClick={(e: any) => { e.stopPropagation(); router.push(`/post/${post._id}`); }}
-                        />
-                        <Action Icon={Repeat2} count={0} />
-                        <Action 
-                          Icon={Heart} 
-                          count={post.likes?.length || 0}
-                          isActive={post.likes?.includes(user.id)}
-                          activeColor="text-pink-500"
-                          onClick={(e: any) => { e.stopPropagation(); handleLike(post._id); }}
-                        />
-                        <Action Icon={Share} count={0} />
-                      </div>
-                    </div>
-                  </div>
-                </motion.article>
+                  id={post._id}
+                  author={post.author.name}
+                  handle={post.author.username}
+                  content={post.content}
+                  timestamp={post.createdAt}
+                  image={post.image}
+                  images={post.images}
+                  avatar={post.author.avatar}
+                  likes={post.likes?.length || 0}
+                  comments={post.comments?.length || 0}
+                  reposts={0}
+                  verified={post.author.isVerified}
+                  isLiked={post.likes?.includes(user.id)}
+                  quotedPost={post.quotedPost}
+                  onLikeToggle={handlePostCardLikeToggle}
+                  onQuote={() => handleQuote(post)}
+                />
               ))
             )}
           </div>

@@ -49,8 +49,9 @@ export const api = {
     create: (data: any) => apiClient.post('/posts', data),
     update: (id: string, data: any) => apiClient.put(`/posts/${id}`, data),
     delete: (id: string) => apiClient.delete(`/posts/${id}`),
-    like: (id: string, userId: string) =>
-      apiClient.post(`/posts/${id}/like`, { userId }),
+    like: (id: string) => apiClient.post(`/posts/${id}/like`),
+    comment: (id: string, content: string) =>
+      apiClient.post(`/posts/${id}/comment`, { content }),
   },
 
   // Users

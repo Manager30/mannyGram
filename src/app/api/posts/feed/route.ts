@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
+import User from '@/lib/models/User' // Ensure User schema is registered
 import Post from '@/lib/models/Post'
 
 export async function GET() {

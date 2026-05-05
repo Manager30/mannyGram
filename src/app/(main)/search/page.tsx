@@ -8,6 +8,8 @@ import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Search, Loader2, CheckCircle2, MessageCircle, UserPlus } from 'lucide-react'
 import { motion } from 'framer-motion'
+import { CallButtons } from '@/components/calling/CallButtons'
+import { useToast } from '@/app/hooks/use-toast'
 
 export default function SearchPage() {
   const router = useRouter()
@@ -57,6 +59,8 @@ export default function SearchPage() {
     }
   }
 
+  const { toast } = useToast()
+
   const handleFollow = async (userId: string) => {
     try {
       const res = await fetch(`/api/users/${userId}/follow`, { method: 'POST' })
@@ -66,13 +70,30 @@ export default function SearchPage() {
         const newFollowing = new Set(followingUsers)
         if (data.following) {
           newFollowing.add(userId)
+          toast({
+            title: 'Following now',
+            description: 'You are now following this user.',
+          })
         } else {
           newFollowing.delete(userId)
+          toast({
+            title: 'Unfollowed',
+            description: 'You have unfollowed this user.',
+          })
         }
         setFollowingUsers(newFollowing)
+      } else {
+        toast({
+          title: 'Follow failed',
+          description: 'Could not update follow status. Please try again.',
+        })
       }
     } catch (error) {
       console.error('Follow error:', error)
+      toast({
+        title: 'Unable to follow',
+        description: 'Please try again in a moment.',
+      })
     }
   }
 
@@ -194,6 +215,12 @@ export default function SearchPage() {
                           </span>
                         )}
                       </button>
+                      
+                      <CallButtons 
+                        userId={user._id} 
+                        userName={user.name} 
+                        userAvatar={user.avatar} 
+                      />
                       
                       <button
                         onClick={() => router.push(`/messages?user=${user._id}`)}

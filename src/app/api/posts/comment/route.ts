@@ -28,21 +28,21 @@ export async function POST(
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const post = await Post.findById(id)
+    const post = await (Post as any).findOne({ _id: id })
     if (!post) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 })
     }
 
     post.comments.push({
       user: user._id,
-      content: content.trim(),
+      text: content.trim(),
       likes: [],
       createdAt: new Date()
     })
 
     await post.save()
 
-    const updatedPost = await Post.findById(id)
+    const updatedPost = await (Post as any).findOne({ _id: id })
       .populate('comments.user', 'name username avatar')
 
     return NextResponse.json({

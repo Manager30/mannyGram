@@ -23,7 +23,8 @@ export async function GET() {
     try {
       const Notification = (await import('@/lib/models/Notification')).default
       notifications = await Notification.find({ recipient: currentUser._id } as any)
-        .populate('sender', 'name username avatar')  // ✅ uses 'sender' not 'from'
+        .populate('sender', 'name username avatar')
+        .populate('post', 'content')  // Add post content for notifications
         .sort({ createdAt: -1 })
         .limit(50)
         .lean()

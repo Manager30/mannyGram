@@ -1,7 +1,9 @@
 ﻿import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
 import { auth } from '@/auth'
 import connectDB from '@/lib/mongodb'
 import Message from '@/lib/models/Message'
+import User from '@/lib/models/User' // Ensure User schema is registered
 
 export async function POST(request: Request) {
   try {
@@ -15,6 +17,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'User ID missing' }, { status: 401 })
     }
 
+    // Validate user ID is valid MongoDB ObjectId
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return NextResponse.json({ error: 'Invalid user ID format' }, { status: 400 })
+    }
+
     const body = await request.json()
     const recipientId = body.recipient || body.recipientId || body.to || body.userId
     const messageText = body.content || body.text || body.message || body.msg
@@ -24,6 +31,11 @@ export async function POST(request: Request) {
         error: 'Recipient required', 
         received: Object.keys(body) 
       }, { status: 400 })
+    }
+
+    // Validate recipient ID is valid MongoDB ObjectId
+    if (!mongoose.Types.ObjectId.isValid(recipientId)) {
+      return NextResponse.json({ error: 'Invalid recipient ID format' }, { status: 400 })
     }
 
     if (!messageText?.trim()) {

@@ -1,6 +1,7 @@
 ﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
+import Notification from '@/lib/models/Notification'
 import { auth } from '@/auth'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -20,6 +21,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     } else {
       await User.findByIdAndUpdate(id, { $addToSet: { followers: currentUserId } })
       await User.findByIdAndUpdate(currentUserId, { $addToSet: { following: id } })
+      
+      // Create notification for the followed user
+      await Notification.create({
+        recipient: id,
+        sender: currentUserId,
+        type: 'follow',
+      })
     }
     return NextResponse.json({ following: !isFollowing })
   } catch {

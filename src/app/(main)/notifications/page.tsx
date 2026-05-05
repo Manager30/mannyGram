@@ -11,7 +11,7 @@ import {
 
 interface Notification {
   _id: string
-  type: 'like' | 'comment' | 'follow' | 'mention' | 'story_view'
+  type: 'like' | 'comment' | 'follow' | 'mention' | 'story_view' | 'story_like'
   sender: {
     _id: string
     name: string
@@ -20,6 +20,7 @@ interface Notification {
   }
   comment?: string
   post?: string
+  story?: string
   read: boolean
   createdAt: string
 }
@@ -39,6 +40,7 @@ function notificationText(n: Notification): string {
     case 'follow': return 'started following you'
     case 'mention': return 'mentioned you'
     case 'story_view': return 'viewed your story'
+    case 'story_like': return 'liked your story'
     default: return 'interacted with you'
   }
 }
@@ -50,6 +52,7 @@ function TypeIcon({ type }: { type: string }) {
     follow:     { Icon: UserPlus,      color: 'text-emerald-400', bg: 'bg-emerald-500/20' },
     mention:    { Icon: AtSign,        color: 'text-amber-400',   bg: 'bg-amber-500/20' },
     story_view: { Icon: Eye,           color: 'text-purple-400',  bg: 'bg-purple-500/20' },
+    story_like: { Icon: Heart,         color: 'text-pink-400',    bg: 'bg-pink-500/20' },
   }
   const { Icon, color, bg } = map[type] || { Icon: Bell, color: 'text-zinc-400', bg: 'bg-zinc-800' }
   return (
@@ -69,7 +72,7 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     fetchNotifications()
-    const interval = setInterval(() => fetchNotifications(true), 30000)
+    const interval = setInterval(() => fetchNotifications(true), 10000)
     return () => clearInterval(interval)
   }, [])
 

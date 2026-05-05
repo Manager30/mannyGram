@@ -3,9 +3,9 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
-        "dev": "node src/server.js",
+        "dev": "tsx src/server.js",
         "build": "next build --no-lint",
-        "start": "NODE_ENV=production node src/server.js",
+        "start": "NODE_ENV=production tsx src/server.js",
         "lint": "next lint"
     },
     "dependencies": {
@@ -67,6 +67,7 @@
         "prettier": "^3.8.1",
         "prettier-plugin-tailwindcss": "^0.7.2",
         "tailwindcss": "^4",
+        "tsx": "^4.21.0",
         "typescript": "^5"
     },
     "type": "module"

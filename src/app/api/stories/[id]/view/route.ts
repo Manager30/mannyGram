@@ -1,8 +1,11 @@
 ﻿import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
 import { auth } from '@/auth'
 import connectDB from '@/lib/mongodb'
-import Story from '@/lib/models/Story'
+
+// Import User BEFORE Story to ensure schema registration order
 import User from '@/lib/models/User'
+import Story from '@/lib/models/Story'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +16,7 @@ export async function POST(
   try {
     const session = await auth()
     if (!session?.user?.email) {
+      console.error('❌ Story view: No session user email')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -20,6 +24,7 @@ export async function POST(
 
     const currentUser = await User.findOne({ email: session.user.email }).select('_id').lean()
     if (!currentUser) {
+      console.error('❌ Story view: User not found by email:', session.user.email)
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
@@ -27,6 +32,12 @@ export async function POST(
     if (!id) {
       return NextResponse.json({ error: 'Story ID is required' }, { status: 400 })
     }
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      console.error('❌ Story view: Invalid story ID format:', id)
+      return NextResponse.json({ error: 'Invalid story ID' }, { status: 400 })
+    }
+
+    console.log('👁️ Attempting to record view - userId:', currentUser._id, 'storyId:', id)
 
     const story = await Story.findById(id)
     if (!story) {
@@ -47,7 +58,8 @@ export async function POST(
       })
     }
 
-    const alreadyViewed = story.views?.some((view: any) => view.userId?.toString() === currentUser._id.toString())
+    const userIdStr = currentUser._id.toString()
+    const alreadyViewed = story.views?.some((view: any) => view.userId?.toString() === userIdStr)
     if (alreadyViewed) {
       return NextResponse.json({ 
         success: true, 
@@ -57,22 +69,22 @@ export async function POST(
       })
     }
 
-    await story.addView(currentUser._id.toString())
+    const updatedStory = await story.addView(currentUser._id)
 
-    console.log('👁️ Story viewed:', { storyId: story._id, viewerId: currentUser._id, totalViews: story.views.length })
+    console.log('👁️ Story viewed:', { storyId: story._id, viewerId: currentUser._id, totalViews: updatedStory.views.length })
 
     return NextResponse.json({ 
       success: true, 
-      viewCount: story.views.length, 
+      viewCount: updatedStory.views.length, 
       alreadyViewed: false, 
       message: 'View recorded' 
     })
 
   } catch (error: any) {
-    console.error('❌ Error marking story as viewed:', error)
+    console.error('❌ Error marking story as viewed:', error?.message || error, 'Stack:', error?.stack)
     return NextResponse.json({ 
       error: 'Failed to mark story as viewed', 
-      details: error.message 
+      details: error?.message 
     }, { status: 500 })
   }
 }
@@ -84,6 +96,7 @@ export async function GET(
   try {
     const session = await auth()
     if (!session?.user?.email) {
+      console.error('❌ Story get: No session user email')
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -91,10 +104,13 @@ export async function GET(
 
     const currentUser = await User.findOne({ email: session.user.email }).select('_id').lean()
     if (!currentUser) {
+      console.error('❌ Story get: User not found by email:', session.user.email)
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const story = await Story.findById(params.then(p => p.id)).populate('views.userId', 'username name avatar _id').lean()
+    const { id } = await params
+
+    const story = await Story.findById(id).populate('views.userId', 'username name avatar _id').lean()
     if (!story) {
       return NextResponse.json({ error: 'Story not found' }, { status: 404 })
     }

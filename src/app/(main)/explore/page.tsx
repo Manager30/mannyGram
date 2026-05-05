@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
+import { useToast } from '@/app/hooks/use-toast'
 
 export default function ExplorePage() {
   const router = useRouter()
@@ -103,6 +104,8 @@ export default function ExplorePage() {
     loaders[activeTab]?.().finally(() => setLoading(false))
   }, [activeTab])
 
+  const { toast } = useToast()
+
   const handleFollow = async (userId: string) => {
     try {
       const res = await fetch(`/api/users/${userId}/follow`, { method: 'POST' })
@@ -111,13 +114,30 @@ export default function ExplorePage() {
         const updated = new Set(followingUsers)
         if (data.following) {
           updated.add(userId)
+          toast({
+            title: 'Followed',
+            description: 'You are now following this creator.',
+          })
         } else {
           updated.delete(userId)
+          toast({
+            title: 'Unfollowed',
+            description: 'You have stopped following this creator.',
+          })
         }
         setFollowingUsers(updated)
+      } else {
+        toast({
+          title: 'Follow failed',
+          description: 'Could not update follow status. Please try again.',
+        })
       }
     } catch (error) {
       console.error('Follow failed:', error)
+      toast({
+        title: 'Unable to follow',
+        description: 'Please try again in a moment.',
+      })
     }
   }
 

@@ -11,17 +11,14 @@ import React from 'react'
 export function getProxiedImageUrl(url: string | undefined): string {
   if (!url) return '/default-avatar.png'
 
-  // Don't proxy internal URLs
   if (url.startsWith('/') || (typeof window !== 'undefined' && url.startsWith(window.location.origin))) {
     return url
   }
 
-  // Don't proxy data URLs
   if (url.startsWith('data:')) {
     return url
   }
 
-  // Return proxied URL
   try {
     return `/api/image-proxy?url=${encodeURIComponent(url)}`
   } catch {

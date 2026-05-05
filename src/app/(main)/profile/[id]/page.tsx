@@ -5,11 +5,13 @@ import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, MapPin, Link as LinkIcon, Calendar, MoreHorizontal, Loader2, MessageCircle, Check } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
+import { CallButtons } from '@/components/calling/CallButtons'
+import { useToast } from '@/app/hooks/use-toast'
 
 export default function ProfilePage() {
   const params = useParams()
   const router = useRouter()
-  const userId = params?.userId as string
+  const userId = params?.id as string
   
   const [user, setUser] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -29,15 +31,32 @@ export default function ProfilePage() {
     }
   }, [userId])
 
+  const { toast } = useToast()
+
   const handleFollow = async () => {
     try {
       const res = await fetch(`/api/users/${userId}/follow`, { method: 'POST' })
       const data = await res.json()
       if (data.following !== undefined) {
         setFollowing(data.following)
+        toast({
+          title: data.following ? 'Following' : 'Unfollowed',
+          description: data.following
+            ? 'You are now following this user.'
+            : 'You have unfollowed this user.',
+        })
+      } else {
+        toast({
+          title: 'Follow failed',
+          description: 'Could not update follow status. Please try again.',
+        })
       }
     } catch (error) {
       console.error('Follow error:', error)
+      toast({
+        title: 'Unable to follow',
+        description: 'Please try again in a moment.',
+      })
     }
   }
 
@@ -106,6 +125,11 @@ export default function ProfilePage() {
                   Follow
                 </button>
               )}
+              <CallButtons 
+                userId={userId} 
+                userName={user.name} 
+                userAvatar={user.avatar} 
+              />
               <button 
                 onClick={() => router.push(`/messages?user=${userId}`)}
                 className="p-2 border border-white/20 rounded-full hover:bg-white/5 transition"

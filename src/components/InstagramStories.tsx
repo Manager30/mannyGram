@@ -616,8 +616,15 @@ function StoryViewer({
     setShowLikeAnim(true); setTimeout(() => setShowLikeAnim(false), 800)
     try {
       const r = await fetch(`/api/stories/${currentStory._id}/like`, { method: 'POST' })
-      if (r.ok) { const d = await r.json(); setIsLiked(d.isLiked); setLikeCount(d.likeCount) }
-    } catch { setIsLiked(!newLiked); setLikeCount(c => newLiked ? c - 1 : c + 1) }
+      if (r.ok) {
+        const d = await r.json()
+        setIsLiked(d.isLiked ?? d.liked ?? newLiked)
+        setLikeCount(d.likeCount ?? likeCount)
+      }
+    } catch {
+      setIsLiked(!newLiked)
+      setLikeCount(c => newLiked ? c - 1 : c + 1)
+    }
   }
 
   const handleReply = async () => {

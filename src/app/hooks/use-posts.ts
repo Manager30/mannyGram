@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 
 export function usePosts() {
@@ -32,8 +32,8 @@ export function useCreatePost() {
   return useMutation({
     mutationFn: async (data: {
       content: string
-      authorId: string
       mediaUrls?: string[]
+      quotePostId?: string
     }) => {
       const response = await api.posts.create(data)
       return response.data
@@ -48,8 +48,23 @@ export function useLikePost() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ postId, userId }: { postId: string; userId: string }) => {
-      const response = await api.posts.like(postId, userId)
+    mutationFn: async ({ postId }: { postId: string }) => {
+      const response = await api.posts.like(postId)
+      return response.data
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['post', variables.postId] })
+      queryClient.invalidateQueries({ queryKey: ['posts'] })
+    },
+  })
+}
+
+export function useCommentPost() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ postId, content }: { postId: string; content: string }) => {
+      const response = await api.posts.comment(postId, content)
       return response.data
     },
     onSuccess: (_, variables) => {
@@ -72,5 +87,3 @@ export function useDeletePost() {
     },
   })
 }
-
-import { useQuery } from '@tanstack/react-query'
