@@ -89,6 +89,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           token.id = user.id
         }
       }
+      // Keep both `id` and `userId` in sync for compatibility
+      if ((token as any).id && !(token as any).userId) (token as any).userId = (token as any).id
+      if ((token as any).userId && !(token as any).id) (token as any).id = (token as any).userId
       return token
     },
     async session({ session, token }) {

@@ -1,75 +1,29 @@
-﻿import { NextResponse } from 'next/server'
-import { auth } from '@/auth'
+﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
-import mongoose from 'mongoose'
+import Story from '@/lib/models/Story'
+import { getToken } from 'next-auth/jwt'
 
-export const dynamic = 'force-dynamic'
-
-export async function POST(request: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const session = await auth()
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { mediaUrl, mediaType, caption } = await req.json()
+    if (!mediaUrl) return NextResponse.json({ error: 'Media required' }, { status: 400 })
     await connectDB()
-
-    const currentUser = await User.findOne({ email: session.user.email }).select('_id username name avatar').lean()
-    if (!currentUser) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 })
-    }
-
-    const body = await request.json()
-    const { mediaUrl, mediaType, caption, thumbnail, duration } = body
-
-    if (!mediaUrl) return NextResponse.json({ error: 'Media URL is required' }, { status: 400 })
-    if (!mediaType || !['image', 'video'].includes(mediaType)) {
-      return NextResponse.json({ error: 'Valid media type required' }, { status: 400 })
-    }
-
-    // Use collection.insertOne to bypass pre-save hooks completely
-    const db = mongoose.connection.db
-    const story = await db!.collection('stories').insertOne({
-      userId: (currentUser as any)._id,
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const story = await Story.create({
+      userId: token.userId,
       mediaUrl,
-      mediaType,
-      caption: caption?.trim() || '',
-      thumbnail: thumbnail || mediaUrl,
-      duration: duration || (mediaType === 'video' ? 15 : 5),
+      mediaType: mediaType || 'image',
+      caption: caption || '',
+      expiresAt,
       views: [],
       likes: [],
-      replies: [],
-      settings: {
-        visibility: 'public',  // ✅ PUBLIC so all users can see it
-        allowReplies: true,
-        allowSharing: true,
-        hideViewCount: false
-      },
-      isActive: true,
-      deletedAt: null,
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-      analytics: { impressions: 0, reach: 0, exits: 0, replies: 0, shares: 0 },
-      metadata: {},
-      createdAt: new Date(),
-      updatedAt: new Date()
     })
-
-    console.log('✅ Story created:', story.insertedId)
-
-    return NextResponse.json({
-      success: true,
-      story: {
-        _id: story.insertedId,
-        mediaUrl,
-        mediaType,
-        caption: caption?.trim() || '',
-        createdAt: new Date()
-      }
-    }, { status: 201 })
-
-  } catch (error: any) {
-    console.error('❌ Error creating story:', error)
-    return NextResponse.json({ error: 'Failed to create story', details: error.message }, { status: 500 })
+    return NextResponse.json({ success: true, story })
+  } catch (error) {
+    console.error('Create story error:', error)
+    return NextResponse.json({ error: 'Failed to create story' }, { status: 500 })
   }
 }

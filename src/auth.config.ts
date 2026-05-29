@@ -55,7 +55,10 @@ export default {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.userId = user.id
+        const uid = (user as any).id
+        token.userId = uid
+        // also set `id` for compatibility
+        (token as any).id = uid
       }
       return token
     },

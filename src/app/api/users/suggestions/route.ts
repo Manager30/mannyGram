@@ -1,35 +1,16 @@
-﻿export const dynamic = 'force-dynamic'
-
-import { NextResponse } from 'next/server'
-import { auth } from '@/auth'
+﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
+import { getToken } from 'next-auth/jwt'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const session = await auth()
-    const currentUserId = (session?.user as any)?.id || (session?.user as any)?._id || null
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
     await connectDB()
-    let query: any = {}
-    if (currentUserId) {
-      try {
-        const currentUser = await User.findById(currentUserId)
-        if (currentUser) {
-          const excludeIds = [currentUserId, ...(currentUser.following || []).map((id: any) => id.toString())]
-          query = { _id: { $nin: excludeIds } }
-        }
-      } catch {
-        query = { _id: { $ne: currentUserId } }
-      }
-    }
-    const users = await User.find(query)
-      .select('name username avatar bio isVerified followers following')
-      .sort({ createdAt: -1 })
-      .limit(20)
-      .lean()
+    const query = token?.userId ? { _id: { $ne: token.userId } } : {}
+    const users = await User.find(query).select('name username avatar isVerified bio').limit(10).lean()
     return NextResponse.json({ users })
-  } catch (error: any) {
-    console.error('Suggestions error:', error)
+  } catch {
     return NextResponse.json({ users: [] })
   }
 }

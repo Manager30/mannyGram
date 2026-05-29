@@ -1,57 +1,22 @@
-﻿import { NextResponse } from 'next/server'
+﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
-import { auth } from '@/auth'
+import User from '@/lib/models/User'
+import { getToken } from 'next-auth/jwt'
 
-export const dynamic = 'force-dynamic'
-
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const session = await auth()
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     await connectDB()
-
-    const User = (await import('@/lib/models/User')).default
-    const currentUser = await User.findOne({ email: session.user.email }).select('_id')
-    if (!currentUser) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 })
-    }
-
-    let notifications: any[] = []
-    try {
-      const Notification = (await import('@/lib/models/Notification')).default
-      notifications = await Notification.find({ recipient: currentUser._id } as any)
-        .populate('sender', 'name username avatar')
-        .populate('post', 'content')  // Add post content for notifications
-        .sort({ createdAt: -1 })
-        .limit(50)
-        .lean()
-    } catch {
-      notifications = []
-    }
-
-    const unreadCount = notifications.filter((n: any) => !n.read).length  // ✅ uses 'read' not 'isRead'
-
-    return NextResponse.json({
-      success: true,
-      notifications,
-      unreadCount
-    })
-  } catch (error: any) {
-    console.error('Notifications error:', error)
-    return NextResponse.json(
-      {
-        success: false,
-        notifications: [],
-        unreadCount: 0,
-        error: 'Failed to fetch notifications',
-      },
-      {
-        status: 200,
-        headers: { 'Cache-Control': 'public, max-age=30' }
-      }
-    )
+    const mongoose = await import('mongoose')
+    const db = mongoose.default.connection.db!
+    const notifications = await db.collection('notifications')
+      .find({ userId: token.userId as string })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .toArray()
+    return NextResponse.json({ notifications })
+  } catch {
+    return NextResponse.json({ notifications: [] })
   }
 }
