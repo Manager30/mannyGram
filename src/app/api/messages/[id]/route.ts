@@ -1,49 +1,25 @@
-﻿import { NextResponse } from 'next/server'
-import mongoose from 'mongoose'
-import { auth } from '@/auth'
+﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
-import Message from '@/lib/models/Message'
-import User from '@/lib/models/User' // Ensure User schema is registered
+import { getToken } from 'next-auth/jwt'
+import User from '@/lib/models/User'
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      console.error('❌ Messages: No session user ID')
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const { id } = await params
-    const currentUserId = session.user.id
-
-    console.log('📱 Messages fetch - currentUserId:', currentUserId, 'recipientId:', id)
-
-    // Validate IDs are valid MongoDB ObjectIds
-    if (!mongoose.Types.ObjectId.isValid(currentUserId)) {
-      console.error('❌ Invalid currentUserId format:', currentUserId)
-      return NextResponse.json({ error: 'Invalid user ID format' }, { status: 400 })
-    }
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      console.error('❌ Invalid recipient ID format:', id)
-      return NextResponse.json({ error: 'Invalid recipient ID format' }, { status: 400 })
-    }
-
+    const currentUserId = token.userId as string
     await connectDB()
-
-    const messages = await Message.find({
+    const mongoose = await import('mongoose')
+    const db = mongoose.default.connection.db!
+    const messages = await db.collection('messages').find({
       $or: [
-        { sender: currentUserId, recipient: id },
-        { sender: id, recipient: currentUserId }
+        { senderId: currentUserId, recipientId: id },
+        { senderId: id, recipientId: currentUserId }
       ]
-    })
-    .populate('sender', 'name username avatar')
-    .populate('recipient', 'name username avatar')
-    .sort({ createdAt: 1 })
-    .lean()
-
+    }).sort({ createdAt: 1 }).limit(100).toArray()
     return NextResponse.json({ messages })
-  } catch (error: any) {
-    console.error('❌ Error fetching messages:', error?.message || error)
-    return NextResponse.json({ error: 'Server error', details: error?.message }, { status: 500 })
+  } catch {
+    return NextResponse.json({ error: 'Server error' }, { status: 500 })
   }
 }

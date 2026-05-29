@@ -1,73 +1,27 @@
-﻿import { NextResponse } from 'next/server'
-import mongoose from 'mongoose'
-import { auth } from '@/auth'
+﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
-import Message from '@/lib/models/Message'
-import User from '@/lib/models/User' // Ensure User schema is registered
+import User from '@/lib/models/User'
+import { getToken } from 'next-auth/jwt'
 
-export async function POST(request: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const session = await auth()
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    
-    const userId = (session.user as any).id || (session.user as any)._id
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID missing' }, { status: 401 })
-    }
-
-    // Validate user ID is valid MongoDB ObjectId
-    if (!mongoose.Types.ObjectId.isValid(userId)) {
-      return NextResponse.json({ error: 'Invalid user ID format' }, { status: 400 })
-    }
-
-    const body = await request.json()
-    const recipientId = body.recipient || body.recipientId || body.to || body.userId
-    const messageText = body.content || body.text || body.message || body.msg
-
-    if (!recipientId) {
-      return NextResponse.json({ 
-        error: 'Recipient required', 
-        received: Object.keys(body) 
-      }, { status: 400 })
-    }
-
-    // Validate recipient ID is valid MongoDB ObjectId
-    if (!mongoose.Types.ObjectId.isValid(recipientId)) {
-      return NextResponse.json({ error: 'Invalid recipient ID format' }, { status: 400 })
-    }
-
-    if (!messageText?.trim()) {
-      return NextResponse.json({ 
-        error: 'Message text required', 
-        received: Object.keys(body) 
-      }, { status: 400 })
-    }
-
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { recipientId, content } = await req.json()
+    if (!recipientId || !content?.trim()) return NextResponse.json({ error: 'Missing fields' }, { status: 400 })
     await connectDB()
-
-    // Simple message creation - NO Conversation model to avoid MongoDB error
-    const message = await Message.create({
-      sender: userId,
-      recipient: recipientId,
-      content: messageText.trim(),
-      read: false
-    })
-
-    await message.populate('sender', 'name username avatar')
-    await message.populate('recipient', 'name username avatar')
-
-    return NextResponse.json({ 
-      success: true, 
-      message 
-    })
-
-  } catch (error: any) {
-    console.error('Send message error:', error)
-    return NextResponse.json({ 
-      error: 'Failed to send message', 
-      details: error.message 
-    }, { status: 500 })
+    const mongoose = await import('mongoose')
+    const db = mongoose.default.connection.db!
+    const message = {
+      senderId: token.userId as string,
+      recipientId,
+      content: content.trim(),
+      createdAt: new Date(),
+      read: false,
+    }
+    await db.collection('messages').insertOne(message)
+    return NextResponse.json({ success: true, message })
+  } catch {
+    return NextResponse.json({ error: 'Server error' }, { status: 500 })
   }
 }
