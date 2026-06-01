@@ -1,4 +1,5 @@
 import React from 'react'
+import Image from 'next/image'
 
 /**
  * Image utilities for loading external images safely
@@ -47,11 +48,13 @@ export function ImageWithFallback({
   const imageUrl = error ? fallback : getProxiedImageUrl(src)
 
   return (
-    <img
+    <Image
       src={imageUrl}
       alt={alt}
       className={className}
       onError={() => setError(true)}
+      unoptimized
+      fill={props.fill ?? true}
       {...props}
     />
   )

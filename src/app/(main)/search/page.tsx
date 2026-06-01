@@ -155,7 +155,7 @@ export default function SearchPage() {
           ) : activeTab === 'people' ? (
             users.length === 0 ? (
               <div className="text-center py-20 text-gray-500">
-                <p className="text-lg font-bold mb-2">No results for "{query}"</p>
+                <p className="text-lg font-bold mb-2">No results for &quot;{query}&quot;</p>
                 <p className="text-sm">Try searching for something else</p>
               </div>
             ) : (

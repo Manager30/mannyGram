@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Plus, Sparkles } from 'lucide-react'
@@ -20,17 +20,13 @@ export default function StoriesBar() {
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
 
-  useEffect(() => {
-    loadStories()
-  }, [])
-
-  const loadStories = async () => {
+  const loadStories = useCallback(async () => {
     try {
       const res = await fetch('/api/stories', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
-        const groups = data.storyGroups || []
-        const transformed: Story[] = groups.map((group: any) => ({
+        const storyGroups = data.storyGroups || data.groups || []
+        const transformed: Story[] = storyGroups.map((group: any) => ({
           id: group.user._id?.toString() || `user-${Math.random()}`,
           username: group.user.username || group.user.name || 'User',
           userAvatar: group.user.avatar || undefined,
@@ -46,7 +42,12 @@ export default function StoriesBar() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    loadStories()
+  }, [loadStories])
+ 
 
   const getTimeAgo = (date: Date): string => {
     const s = Math.floor((Date.now() - date.getTime()) / 1000)

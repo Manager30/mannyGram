@@ -75,15 +75,19 @@ export default function ExplorePage() {
     } catch {}
   }, [])
 
+  const loadAll = useCallback(async () => {
+    setLoading(true)
+    await Promise.all([loadGlobalTrends(), loadNews(), loadEntertainment(), loadSports(), loadUsers()])
+    setLoading(false)
+    setLastUpdated(new Date())
+  }, [loadGlobalTrends, loadNews, loadEntertainment, loadSports, loadUsers])
+
   useEffect(() => {
-    const loadAll = async () => {
-      setLoading(true)
-      await Promise.all([loadGlobalTrends(), loadNews(), loadEntertainment(), loadSports(), loadUsers()])
-      setLoading(false)
-      setLastUpdated(new Date())
-    }
-    loadAll()
-  }, [])
+    const timer = setTimeout(() => {
+      void loadAll()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [loadAll])
 
   // Auto-refresh sports every 60s when on sports tab
   useEffect(() => {
@@ -92,7 +96,7 @@ export default function ExplorePage() {
     return () => clearInterval(interval)
   }, [activeTab, loadSports])
 
-  useEffect(() => {
+  const loadActiveTab = useCallback(async () => {
     setLoading(true)
     const loaders: Record<string, () => Promise<void>> = {
       trending: loadGlobalTrends,
@@ -101,8 +105,16 @@ export default function ExplorePage() {
       sports: loadSports,
       users: loadUsers
     }
-    loaders[activeTab]?.().finally(() => setLoading(false))
-  }, [activeTab])
+    await loaders[activeTab]?.()
+    setLoading(false)
+  }, [activeTab, loadGlobalTrends, loadNews, loadEntertainment, loadSports, loadUsers])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadActiveTab()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [loadActiveTab])
 
   const { toast } = useToast()
 

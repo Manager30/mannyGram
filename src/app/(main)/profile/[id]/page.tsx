@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, MapPin, Link as LinkIcon, Calendar, MoreHorizontal, Loader2, MessageCircle, Check } from 'lucide-react'
 import { motion } from 'framer-motion'
@@ -30,6 +30,11 @@ export default function ProfilePage() {
         .finally(() => setLoading(false))
     }
   }, [userId])
+
+  const joinedAt = useMemo(
+    () => user?.createdAt ? formatDistanceToNow(new Date(user.createdAt), { addSuffix: true }) : '',
+    [user]
+  )
 
   const { toast } = useToast()
 
@@ -165,7 +170,7 @@ export default function ProfilePage() {
             )}
             <div className="flex items-center gap-1">
               <Calendar size={16} />
-              Joined {formatDistanceToNow(new Date(user.createdAt || Date.now()), { addSuffix: true })}
+              Joined {joinedAt}
             </div>
           </div>
 

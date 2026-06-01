@@ -32,6 +32,15 @@ export default function CameraView({ onClose, onCapture }: CameraViewProps) {
     }
   }, [webcamRef, onCapture, onClose])
 
+  const handleDataAvailable = useCallback(
+    ({ data }: BlobEvent) => {
+      if (data.size > 0) {
+        setRecordedChunks((prev) => prev.concat(data))
+      }
+    },
+    [setRecordedChunks]
+  )
+
   const handleStartCaptureClick = useCallback(() => {
     setIsRecording(true)
     if (webcamRef.current?.stream) {
@@ -44,16 +53,7 @@ export default function CameraView({ onClose, onCapture }: CameraViewProps) {
       )
       mediaRecorderRef.current.start()
     }
-  }, [webcamRef, setIsRecording])
-
-  const handleDataAvailable = useCallback(
-    ({ data }: BlobEvent) => {
-      if (data.size > 0) {
-        setRecordedChunks((prev) => prev.concat(data))
-      }
-    },
-    [setRecordedChunks]
-  )
+  }, [webcamRef, setIsRecording, handleDataAvailable])
 
   const handleStopCaptureClick = useCallback(() => {
     mediaRecorderRef.current?.stop()

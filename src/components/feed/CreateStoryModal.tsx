@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Camera, Sparkles, ImageIcon, Loader2 } from 'lucide-react'
+import OptimizedImage from '@/app/shared/OptimizedImage'
 
 interface CreateStoryModalProps {
   isOpen: boolean

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Plus, Check } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import OptimizedImage from '@/app/shared/OptimizedImage'
 
 interface Account {
   id: string
@@ -25,7 +26,14 @@ export function AccountSwitcher({ currentUser, onSwitch }: { currentUser: any; o
       
       <div className="flex items-center justify-between p-3 rounded-lg bg-white/5 mb-2">
         <div className="flex items-center gap-3">
-          <img src={currentUser?.avatar} className="w-10 h-10 rounded-full" alt="" />
+          <div className="relative w-10 h-10 rounded-full overflow-hidden">
+            <OptimizedImage
+              src={currentUser?.avatar || '/default-avatar.png'}
+              alt={`${currentUser?.name ?? 'User'} avatar`}
+              fill
+              className="object-cover"
+            />
+          </div>
           <div>
             <p className="font-bold text-sm">{currentUser?.name}</p>
             <p className="text-xs text-gray-500">@{currentUser?.username}</p>
@@ -40,7 +48,14 @@ export function AccountSwitcher({ currentUser, onSwitch }: { currentUser: any; o
           onClick={() => {/* Switch logic */}}
           className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition"
         >
-          <img src={acc.avatar} className="w-10 h-10 rounded-full" alt="" />
+          <div className="relative w-10 h-10 rounded-full overflow-hidden">
+            <OptimizedImage
+              src={acc.avatar || '/default-avatar.png'}
+              alt={`${acc.name} avatar`}
+              fill
+              className="object-cover"
+            />
+          </div>
           <div className="text-left">
             <p className="font-bold text-sm">{acc.name}</p>
             <p className="text-xs text-gray-500">@{acc.username}</p>

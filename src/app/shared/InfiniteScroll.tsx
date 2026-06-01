@@ -49,7 +49,7 @@ export default function InfiniteScroll({
       {!hasMore && (
         <div className="py-8 text-center">
           <p className="text-muted-foreground text-sm">
-            You've reached the end!
+            You&apos;ve reached the end!
           </p>
         </div>
       )}

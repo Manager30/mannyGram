@@ -9,23 +9,25 @@ export default function Toaster() {
   const timeoutRefs = useRef<Map<string, number>>(new Map())
 
   useEffect(() => {
+    const currentTimeouts = timeoutRefs.current
+
     toasts.forEach((toast) => {
       if (toast.open === false) return
-      if (timeoutRefs.current.has(toast.id)) return
+      if (currentTimeouts.has(toast.id)) return
 
       const timeoutId = window.setTimeout(() => {
         dismiss(toast.id)
-        timeoutRefs.current.delete(toast.id)
+        currentTimeouts.delete(toast.id)
       }, 5000)
 
-      timeoutRefs.current.set(toast.id, timeoutId)
+      currentTimeouts.set(toast.id, timeoutId)
     })
 
     return () => {
-      timeoutRefs.current.forEach((timeoutId) => {
+      currentTimeouts.forEach((timeoutId) => {
         window.clearTimeout(timeoutId)
       })
-      timeoutRefs.current.clear()
+      currentTimeouts.clear()
     }
   }, [toasts, dismiss])
 

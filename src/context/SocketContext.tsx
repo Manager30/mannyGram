@@ -76,7 +76,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         console.warn('Socket connection error:', error)
       })
 
-      setSocket(newSocket)
+      queueMicrotask(() => setSocket(newSocket))
 
       return () => {
         newSocket.disconnect()

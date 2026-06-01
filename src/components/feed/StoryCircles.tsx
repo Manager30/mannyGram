@@ -45,10 +45,12 @@ export default function InstagramStories() {
     try {
       const response = await fetch('/api/stories')
       const data = await response.json()
+      const storyGroups = data.storyGroups || data.groups || []
+      const currentUserId = data.currentUserId || ''
       
-      if (data.success) {
-        setStoryGroups(data.storyGroups || [])
-        setCurrentUserId(data.currentUserId || '')
+      if (storyGroups.length > 0 || data.success !== false) {
+        setStoryGroups(storyGroups)
+        setCurrentUserId(currentUserId)
       }
     } catch (error) {
       console.error('Failed to fetch stories:', error)

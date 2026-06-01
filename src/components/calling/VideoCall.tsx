@@ -1,7 +1,8 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { X, Video, Phone, Mic, MicOff, VideoOff, PhoneOff } from 'lucide-react'
 import { motion } from 'framer-motion'
+import OptimizedImage from '@/app/shared/OptimizedImage'
 
 interface CallProps {
   userId: string
@@ -18,12 +19,13 @@ export function VideoCall({ userId, userName, userAvatar, isVideo, onEnd }: Call
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRef = useRef<HTMLVideoElement>(null)
 
-  useEffect(() => {
-    startCall()
-    return () => endCall()
-  }, [])
+  const endCall = useCallback(() => {
+    const localStream = localVideoRef.current?.srcObject as MediaStream
+    localStream?.getTracks().forEach(track => track.stop())
+    onEnd()
+  }, [onEnd])
 
-  const startCall = async () => {
+  const startCall = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: isVideo,
@@ -36,13 +38,12 @@ export function VideoCall({ userId, userName, userAvatar, isVideo, onEnd }: Call
     } catch (err) {
       console.error('Media error:', err)
     }
-  }
+  }, [isVideo])
 
-  const endCall = () => {
-    const localStream = localVideoRef.current?.srcObject as MediaStream
-    localStream?.getTracks().forEach(track => track.stop())
-    onEnd()
-  }
+  useEffect(() => {
+    void startCall()
+    return () => endCall()
+  }, [endCall, startCall])
 
   return (
     <div className="fixed inset-0 bg-black z-[500] flex flex-col">

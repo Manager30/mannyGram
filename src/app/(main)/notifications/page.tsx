@@ -261,7 +261,7 @@ export default function NotificationsPage() {
                       <span className="text-zinc-400">{notificationText(n)}</span>
                     </p>
                     {n.comment && (
-                      <p className="text-xs text-zinc-600 italic mt-0.5 line-clamp-1">"{n.comment}"</p>
+                      <p className="text-xs text-zinc-600 italic mt-0.5 line-clamp-1">&quot;{n.comment}&quot;</p>
                     )}
                     <p className="text-[10px] text-zinc-600 font-bold uppercase tracking-wider mt-1">
                       {getTimeAgo(n.createdAt)}

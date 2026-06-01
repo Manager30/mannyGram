@@ -3,10 +3,10 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
-        "dev": "tsx src/server.js",
+        "dev": "tsx src/server.ts",
         "build": "next build --no-lint",
-        "start": "NODE_ENV=production tsx src/server.js",
-        "lint": "next lint"
+        "start": "NODE_ENV=production tsx src/server.ts",
+        "lint": "eslint . --ext .js,.jsx,.ts,.tsx"
     },
     "dependencies": {
         "@radix-ui/react-avatar": "^1.1.11",

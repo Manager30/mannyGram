@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
@@ -51,7 +51,6 @@ export default function StoriesPage() {
   const [isMuted, setIsMuted] = useState(false)
   const [viewProgress, setViewProgress] = useState(0)
   const [textAlignment, setTextAlignment] = useState<'left' | 'center' | 'right'>('center')
-  const [isOwnStory, setIsOwnStory] = useState(false)
   const [taggedUsers, setTaggedUsers] = useState<string[]>([])
   const [showTagMenu, setShowTagMenu] = useState(false)
   const [showNotificationModal, setShowNotificationModal] = useState(false)
@@ -76,17 +75,16 @@ export default function StoriesPage() {
     return `${days}d ago`
   }
 
-  const loadStories = async () => {
+  const loadStories = useCallback(async () => {
     try {
       // Load from database API with NEW format
       const res = await fetch('/api/stories', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
-        
-        // Handle new API format: { success, storyGroups, currentUserId }
-        if (data.success && data.storyGroups) {
-          const storyGroups = data.storyGroups
-          const currentUserId = data.currentUserId
+        const storyGroups = data.storyGroups || data.groups || []
+        const currentUserId = data.currentUserId || ''
+
+        if (storyGroups.length > 0) {
           
           // Flatten storyGroups to Story[] format
           const allStories: Story[] = []
@@ -162,7 +160,7 @@ export default function StoriesPage() {
         setStoryCreators(creators)
       }
     }
-  }
+  }, [])
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') {
@@ -172,10 +170,12 @@ export default function StoriesPage() {
 
   // Load stories from localStorage and API
   useEffect(() => {
-    if (user) {
-      loadStories()
-    }
-  }, [user])
+    if (!user) return
+    const timer = setTimeout(() => {
+      void loadStories()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [loadStories, user])
 
   // Auto-advance story viewer
   useEffect(() => {
@@ -250,12 +250,9 @@ export default function StoriesPage() {
       const reloadRes = await fetch('/api/stories', { cache: 'no-store' })
       if (reloadRes.ok) {
         const data = await reloadRes.json()
+        const storyGroups = data.storyGroups || data.groups || []
         
-        // Handle NEW API format: { success, storyGroups, currentUserId }
-        if (data.success && data.storyGroups) {
-          const storyGroups = data.storyGroups
-          
-          // Flatten storyGroups to Story[] format
+        if (storyGroups.length > 0) {
           const allStories: Story[] = []
           storyGroups.forEach((group: any) => {
             group.stories?.forEach((story: any) => {
@@ -280,7 +277,6 @@ export default function StoriesPage() {
           
           console.log('✅ Stories reloaded from database:', allStories.length)
           
-          // Group stories by creator
           const grouped: { [key: string]: Story[] } = {}
           allStories.forEach(story => {
             if (!grouped[story.userId]) {
@@ -289,7 +285,6 @@ export default function StoriesPage() {
             grouped[story.userId].push(story)
           })
           
-          // Get first story from each creator
           const creators = Object.keys(grouped).map(userId => grouped[userId][0])
           
           setStories(allStories)
@@ -349,11 +344,9 @@ export default function StoriesPage() {
     ? groupedStories[selectedCreatorId]?.[currentStoryIndex]
     : stories[currentStoryIndex]
 
-  // Check if current story is user's own story
-  useEffect(() => {
-    if (currentStory && user) {
-      setIsOwnStory(currentStory.userId === user.id)
-    }
+  const isOwnStory = useMemo(() => {
+    if (!currentStory || !user) return false
+    return currentStory.userId === user.id
   }, [currentStory, user])
 
   // Delete story function

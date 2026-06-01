@@ -10,10 +10,17 @@ export function CameraCapture({ onCapture, onClose }: { onCapture: (file: File) 
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment')
 
   useEffect(() => {
+    let activeStream: MediaStream | null = null
+
     navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false })
-      .then(s => { setStream(s); if (videoRef.current) videoRef.current.srcObject = s })
+      .then(s => {
+        activeStream = s
+        setStream(s)
+        if (videoRef.current) videoRef.current.srcObject = s
+      })
       .catch(() => {})
-    return () => stream?.getTracks().forEach(t => t.stop())
+
+    return () => activeStream?.getTracks().forEach(t => t.stop())
   }, [facingMode])
 
   const capture = () => {

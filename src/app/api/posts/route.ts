@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
+import User from '@/lib/models/User' // Ensure User schema is registered
 import Post from '@/lib/models/Post'
 import { getAuthUser } from '@/lib/auth'
+
+void User
 
 export async function GET(request: Request) {
   try {
@@ -21,7 +24,18 @@ export async function GET(request: Request) {
 
     const nextCursor = posts.length > 0 ? posts[posts.length - 1]._id.toString() : null
 
-    return NextResponse.json({ posts: posts || [], nextCursor })
+    const normalized = (posts || []).map((p: any) => {
+      if (p.author) p.author.name = p.author.name || p.author.username || 'User'
+      if (Array.isArray(p.comments)) {
+        p.comments = p.comments.map((c: any) => {
+          if (c.user) c.user.name = c.user.name || c.user.username || 'User'
+          return c
+        })
+      }
+      return p
+    })
+
+    return NextResponse.json({ posts: normalized, nextCursor })
   } catch (error) {
     console.error('Get posts error:', error)
     return NextResponse.json({ error: 'Unable to load posts' }, { status: 500 })

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Bell, Heart, MessageCircle, UserPlus, Eye } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { motion, AnimatePresence } from 'framer-motion'
+import OptimizedImage from '@/app/shared/OptimizedImage'
 
 interface Notification {
   _id: string
@@ -182,7 +183,7 @@ export default function NotificationsDropdown() {
                   <Bell size={40} className="mx-auto mb-4 opacity-50" />
                   <p className="text-sm">No notifications yet</p>
                   <p className="text-xs text-gray-600 mt-2">
-                    You'll see notifications here when someone likes, comments, or follows you
+                    You&apos;ll see notifications here when someone likes, comments, or follows you
                   </p>
                 </div>
               ) : (
@@ -202,11 +203,12 @@ export default function NotificationsDropdown() {
                   >
                     <div className="flex gap-3">
                       {/* Avatar */}
-                      <div className="relative flex-shrink-0">
-                        <img
+                      <div className="relative flex-shrink-0 w-10 h-10 rounded-full overflow-hidden">
+                        <OptimizedImage
                           src={notification.sender.avatar || '/default-avatar.png'}
                           alt={notification.sender.name}
-                          className="w-10 h-10 rounded-full object-cover"
+                          fill
+                          className="object-cover"
                         />
                         {/* Icon Badge */}
                         <div className="absolute -bottom-1 -right-1 bg-[#111] rounded-full p-0.5">

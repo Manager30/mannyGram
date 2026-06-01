@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Send, Heart } from 'lucide-react'
 import { useCommentPost } from '@/app/hooks/use-posts'
 import { useToast } from '@/app/hooks/use-toast'
+import OptimizedImage from '@/app/shared/OptimizedImage'
 
 interface Comment {
   _id: string
@@ -108,9 +109,14 @@ export default function CommentSection({ postId, initialComments }: CommentSecti
           comments.map((comment) => (
             <div key={comment._id} className="rounded-3xl border border-white/10 bg-slate-950/80 p-4">
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-full bg-linear-to-br from-purple-500 to-pink-500 overflow-hidden">
+                <div className="relative w-11 h-11 rounded-full bg-linear-to-br from-purple-500 to-pink-500 overflow-hidden">
                   {comment.user.avatar ? (
-                    <img src={comment.user.avatar} alt={comment.user.name} className="w-full h-full object-cover" />
+                    <OptimizedImage
+                      src={comment.user.avatar}
+                      alt={`${comment.user.name}'s avatar`}
+                      fill
+                      className="object-cover"
+                    />
                   ) : (
                     <span className="flex h-full items-center justify-center text-sm font-bold text-white">
                       {comment.user.name?.[0]?.toUpperCase()}

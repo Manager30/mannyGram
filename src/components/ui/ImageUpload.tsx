@@ -1,6 +1,7 @@
 ﻿'use client'
 import { useState, useRef } from 'react'
 import { Upload, X } from 'lucide-react'
+import OptimizedImage from '@/app/shared/OptimizedImage'
 
 interface ImageUploadProps {
   value?: string
@@ -42,7 +43,12 @@ export default function ImageUpload({ value, onChange, className = '' }: ImageUp
       />
       {preview ? (
         <div className="relative w-full aspect-square rounded-2xl overflow-hidden border border-white/10">
-          <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+          <OptimizedImage
+            src={preview}
+            alt="Preview"
+            fill
+            className="object-cover"
+          />
           <button
             onClick={handleRemove}
             className="absolute top-2 right-2 p-2 bg-black/60 backdrop-blur-sm rounded-full hover:bg-black/80 transition"

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, Heart, Repeat2, Send, Loader2 } from 'lucide-react'
 import Link from 'next/link'
@@ -55,11 +55,7 @@ export default function PostPage() {
   const [isLiked, setIsLiked] = useState(false)
   const [likeCount, setLikeCount] = useState(0)
 
-  useEffect(() => {
-    if (postId) fetchPost()
-  }, [postId])
-
-  const fetchPost = async () => {
+  const fetchPost = useCallback(async () => {
     try {
       setLoading(true)
       const res = await fetch(`/api/posts/${postId}`)
@@ -68,7 +64,6 @@ export default function PostPage() {
       const p = data.post || data
       setPost(p)
       setLikeCount(p.likes?.length || 0)
-      // Check if current user liked
       const meRes = await fetch('/api/auth/me')
       if (meRes.ok) {
         const meData = await meRes.json()
@@ -78,11 +73,17 @@ export default function PostPage() {
         }
       }
     } catch (e: any) {
-      setError(e.message || 'Failed to load post')
+      setError(e.message || 'Unable to load post')
     } finally {
       setLoading(false)
     }
-  }
+  }, [postId])
+
+  useEffect(() => {
+    if (postId) {
+      void fetchPost()
+    }
+  }, [fetchPost, postId])
 
   const handleLike = async () => {
     const newLiked = !isLiked

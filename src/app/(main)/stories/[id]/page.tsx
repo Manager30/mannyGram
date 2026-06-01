@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, use } from 'react'
+import { useCallback, useEffect, useState, use } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { X, Heart, Send, Pause, Play, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -13,26 +13,53 @@ export default function StoryViewerPage({ params }: { params: Promise<{ id: stri
   const [allStories, setAllStories] = useState<any[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
 
-  useEffect(() => {
-    loadStories()
-  }, [id])
-
-  const loadStories = async () => {
+  const loadStories = useCallback(async () => {
     try {
       const res = await fetch(`/api/stories/my-stories`)
       const data = await res.json()
       if (data.stories?.length > 0) {
         setAllStories(data.stories)
         const idx = data.stories.findIndex((s: any) => s._id === id)
+        const story = data.stories[idx >= 0 ? idx : 0]
         setCurrentIndex(idx >= 0 ? idx : 0)
-        setStory(data.stories[idx >= 0 ? idx : 0])
-        // Mark as viewed
-        fetch(`/api/stories/${data.stories[idx >= 0 ? idx : 0]._id}/view`, { method: 'POST' })
+        setStory(story)
+        if (story) {
+          fetch(`/api/stories/${story._id}/view`, { method: 'POST' })
+        }
       }
     } catch (err) {
       router.push('/')
     }
-  }
+  }, [id, router])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadStories()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [loadStories])
+
+  const handleNext = useCallback(() => {
+    if (currentIndex < allStories.length - 1) {
+      const nextIdx = currentIndex + 1
+      setCurrentIndex(nextIdx)
+      setStory(allStories[nextIdx])
+      setProgress(0)
+      fetch(`/api/stories/${allStories[nextIdx]._id}/view`, { method: 'POST' })
+    } else {
+      router.push('/')
+    }
+  }, [allStories, currentIndex, router])
+
+  const handlePrev = useCallback(() => {
+    if (currentIndex > 0) {
+      const prevIdx = currentIndex - 1
+      setCurrentIndex(prevIdx)
+      setStory(allStories[prevIdx])
+      setProgress(0)
+    }
+  }, [currentIndex, allStories])
+
 
   useEffect(() => {
     if (paused || !story) return
@@ -46,28 +73,8 @@ export default function StoryViewerPage({ params }: { params: Promise<{ id: stri
       })
     }, 100)
     return () => clearInterval(interval)
-  }, [paused, story])
+  }, [paused, story, handleNext])
 
-  const handleNext = () => {
-    if (currentIndex < allStories.length - 1) {
-      const nextIdx = currentIndex + 1
-      setCurrentIndex(nextIdx)
-      setStory(allStories[nextIdx])
-      setProgress(0)
-      fetch(`/api/stories/${allStories[nextIdx]._id}/view`, { method: 'POST' })
-    } else {
-      router.push('/')
-    }
-  }
-
-  const handlePrev = () => {
-    if (currentIndex > 0) {
-      const prevIdx = currentIndex - 1
-      setCurrentIndex(prevIdx)
-      setStory(allStories[prevIdx])
-      setProgress(0)
-    }
-  }
 
   if (!story) return null
 

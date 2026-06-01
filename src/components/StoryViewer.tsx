@@ -159,6 +159,30 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
       preloadAbortRef.current?.abort()
     }
   }, [currentGroupIndex, currentStoryIndex, getNextStories, preloadedStories])
+  const handleNext = useCallback(() => {
+    if (currentStoryIndex < currentGroup.stories.length - 1) {
+      setCurrentStoryIndex(prev => prev + 1)
+      setProgress(0)
+    } else if (currentGroupIndex < storyGroups.length - 1) {
+      setCurrentGroupIndex(prev => prev + 1)
+      setCurrentStoryIndex(0)
+      setProgress(0)
+    } else {
+      onClose()
+    }
+  }, [currentGroupIndex, currentStoryIndex, currentGroup, storyGroups.length, onClose])
+
+  const handlePrevious = useCallback(() => {
+    if (currentStoryIndex > 0) {
+      setCurrentStoryIndex(prev => prev - 1)
+      setProgress(0)
+    } else if (currentGroupIndex > 0) {
+      const prevGroup = storyGroups[currentGroupIndex - 1]
+      setCurrentGroupIndex(prev => prev - 1)
+      setCurrentStoryIndex(prevGroup.stories.length - 1)
+      setProgress(0)
+    }
+  }, [currentGroupIndex, currentStoryIndex, storyGroups])
 
   // Set initial like state
   useEffect(() => {
@@ -247,7 +271,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
         video.play().catch(err => console.error('Video play error:', err))
       }
     }
-  }, [currentStory?._id, isMuted])
+  }, [currentStory?._id, isMuted, isPaused])
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -277,32 +301,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex, currentUse
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [currentStory, currentGroupIndex, currentStoryIndex])
-
-  const handleNext = useCallback(() => {
-    if (currentStoryIndex < currentGroup.stories.length - 1) {
-      setCurrentStoryIndex(prev => prev + 1)
-      setProgress(0)
-    } else if (currentGroupIndex < storyGroups.length - 1) {
-      setCurrentGroupIndex(prev => prev + 1)
-      setCurrentStoryIndex(0)
-      setProgress(0)
-    } else {
-      onClose()
-    }
-  }, [currentGroupIndex, currentStoryIndex, currentGroup, storyGroups.length, onClose])
-
-  const handlePrevious = useCallback(() => {
-    if (currentStoryIndex > 0) {
-      setCurrentStoryIndex(prev => prev - 1)
-      setProgress(0)
-    } else if (currentGroupIndex > 0) {
-      const prevGroup = storyGroups[currentGroupIndex - 1]
-      setCurrentGroupIndex(prev => prev - 1)
-      setCurrentStoryIndex(prevGroup.stories.length - 1)
-      setProgress(0)
-    }
-  }, [currentGroupIndex, currentStoryIndex, storyGroups])
+  }, [handleNext, handlePrevious, onClose])
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX

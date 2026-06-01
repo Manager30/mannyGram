@@ -5,8 +5,8 @@ import { parse } from 'url'
 import { resolve } from 'path'
 import next from 'next'
 import { Server } from 'socket.io'
-import connectDB from './lib/mongodb.ts'
-import Message from './lib/models/Message.ts'
+import connectDB from './lib/mongodb'
+import Message from './lib/models/Message'
 
 dotenv.config({ path: resolve(process.cwd(), '.env.local') })
 

@@ -4,6 +4,7 @@ import { useState, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, ImageIcon, Smile, Loader2, Globe } from 'lucide-react'
+import OptimizedImage from '@/app/shared/OptimizedImage'
 
 interface CreatePostModalProps {
   isOpen: boolean
@@ -83,8 +84,14 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }: Crea
 
               <div className="p-5">
                 <div className="flex gap-3">
-                  <img src={user?.image || user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.name}`}
-                    className="w-11 h-11 rounded-full object-cover shrink-0 border border-white/10" alt="" />
+                  <div className="relative w-11 h-11 rounded-full overflow-hidden shrink-0 border border-white/10">
+                    <OptimizedImage
+                      src={user?.image || user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.name}`}
+                      alt={`${user?.name || 'Profile'} avatar`}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-2">
                       <span className="font-bold text-sm">{user?.name}</span>
@@ -102,7 +109,12 @@ export default function CreatePostModal({ isOpen, onClose, onPostCreated }: Crea
                     />
                     {image && (
                       <div className="relative mt-3">
-                        <img src={image} className="w-full rounded-xl max-h-60 object-cover border border-white/10" alt="" />
+                        <OptimizedImage
+                          src={image}
+                          alt="Selected upload preview"
+                          fill
+                          className="object-cover rounded-xl"
+                        />
                         <button onClick={() => setImage('')} className="absolute top-2 right-2 p-1.5 bg-black/70 rounded-full hover:bg-black/90 transition">
                           <X size={14} />
                         </button>

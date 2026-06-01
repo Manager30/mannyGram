@@ -7,6 +7,7 @@ import {
   Volume2, VolumeX, Pause, Play, Eye, ChevronLeft,
   ChevronRight, ImageIcon
 } from 'lucide-react'
+import OptimizedImage from '@/app/shared/OptimizedImage'
 
 // ─────────────────────────────────────────────
 // UTILS
@@ -91,18 +92,11 @@ function StoryCircle({
           {/* ✅ KEY FIX: overflow-hidden ensures image fills the circle completely */}
           <div className="w-full h-full rounded-full overflow-hidden bg-zinc-900">
             {previewSrc ? (
-              <img
+              <OptimizedImage
                 src={previewSrc}
-                alt={group.user.username}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                onError={(e) => {
-                  const t = e.target as HTMLImageElement
-                  t.style.display = 'none'
-                  const p = t.parentElement
-                  if (p) {
-                    p.innerHTML = `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-700 to-zinc-900 text-white text-xl font-black">${(group.user.name?.[0] || '?').toUpperCase()}</div>`
-                  }
-                }}
+                alt={group.user.username || 'Story preview'}
+                fill
+                className="object-cover transition-transform duration-500 group-hover:scale-110"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-700 to-zinc-900 text-white text-xl font-black">
@@ -173,15 +167,17 @@ export default function InstagramStories() {
         }
         
         const data = await response.json()
+        const storyGroups = data.storyGroups || data.groups || []
+        const currentUserId = data.currentUserId || ''
         console.log('📱 Stories fetched:', { 
-          groups: data.storyGroups?.length || 0, 
-          total: data.totalStories || 0,
+          groups: storyGroups.length,
+          total: data.totalStories || (storyGroups.reduce((acc: number, group: any) => acc + (group.stories?.length || 0), 0)),
           fromCache: data.fromCache ? ' (from cache)' : ''
         })
         
-        if (data.success !== false) {
-          setStoryGroups(data.storyGroups || [])
-          setCurrentUserId(data.currentUserId || '')
+        if (storyGroups.length > 0 || data.success !== false) {
+          setStoryGroups(storyGroups)
+          setCurrentUserId(currentUserId)
           if (data.fromCache) {
             console.warn('⚠️ Stories loaded from cache - database may be temporarily unavailable')
           }
@@ -406,7 +402,7 @@ function CreateStoryModal({ onClose, onSuccess }: { onClose: () => void; onSucce
             <div className="relative w-full bg-black flex-shrink-0" style={{ aspectRatio: '9/14', maxHeight: '55vh' }}>
               {mediaType === 'video'
                 ? <video src={previewUrl} className="w-full h-full object-cover" autoPlay loop muted playsInline />
-                : <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
+                : <OptimizedImage src={previewUrl} alt="Preview" fill className="object-cover" />
               }
               <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/70 pointer-events-none" />
               <div className="absolute top-5 left-5">
@@ -533,7 +529,7 @@ function StoryViewer({
       fetch(`/api/stories/${currentStory._id}/view`, { method: 'POST' })
         .then(r => r.json()).then(d => { if (d.viewCount !== undefined) setViewCount(d.viewCount) }).catch(() => {})
     }
-  }, [currentStory?._id])
+  }, [currentStory?._id, isOwnStory])
 
   useEffect(() => {
     if (currentStory) {
@@ -585,7 +581,7 @@ function StoryViewer({
       v.currentTime = 0; v.muted = isMuted
       if (!isPaused) v.play().catch(() => {})
     }
-  }, [currentStory?._id])
+  }, [currentStory?._id, isMuted, isPaused])
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {

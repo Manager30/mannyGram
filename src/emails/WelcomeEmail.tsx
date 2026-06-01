@@ -44,7 +44,7 @@ export default function WelcomeEmail({ username, name }: WelcomeEmailProps) {
             </Text>
 
             <Text style={paragraph}>
-              As <span style={highlight}>@{username}</span>, you've joined a community of creators, 
+              As <span style={highlight}>@{username}</span>, you&apos;ve joined a community of creators, 
               dreamers, and innovators who are shaping the future of social connection.
             </Text>
 
@@ -89,7 +89,7 @@ export default function WelcomeEmail({ username, name }: WelcomeEmailProps) {
             </Section>
 
             <Text style={paragraph}>
-              Your profile is ready. Your audience awaits. Let's make some magic happen! 🎭
+              Your profile is ready. Your audience awaits. Let&apos;s make some magic happen! 🎭
             </Text>
 
             <Hr style={hr} />
@@ -99,7 +99,7 @@ export default function WelcomeEmail({ username, name }: WelcomeEmailProps) {
             <ul style={list}>
               <li style={listItem}>Complete your profile with a stunning bio and profile picture</li>
               <li style={listItem}>Follow your favorite creators and topics</li>
-              <li style={listItem}>Share your first post and let the world know you've arrived</li>
+              <li style={listItem}>Share your first post and let the world know you&apos;ve arrived</li>
               <li style={listItem}>Explore trending content and join the conversation</li>
               <li style={listItem}>Turn on notifications to never miss a moment</li>
             </ul>
@@ -108,7 +108,7 @@ export default function WelcomeEmail({ username, name }: WelcomeEmailProps) {
 
             {/* Footer */}
             <Text style={footer}>
-              Questions? We're here to help! Reply to this email or visit our{' '}
+              Questions? We&apos;re here to help! Reply to this email or visit our{' '}
               <Link href="https://mannygram.com/help" style={link}>
                 Help Centre
               </Link>
@@ -124,7 +124,7 @@ export default function WelcomeEmail({ username, name }: WelcomeEmailProps) {
             <Hr style={hr} />
 
             <Text style={footerSmall}>
-              You're receiving this because you created an account at Mannygram.
+              You&apos;re receiving this because you created an account at Mannygram.
               <br />
               © 2026 Mannygram. All rights reserved.
             </Text>

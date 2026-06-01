@@ -13,6 +13,6 @@ const UserSchema = new Schema({
   createdAt: { type: Date, default: Date.now }
 }, { strict: false })
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 const User = (mongoose.models.User || mongoose.model('User', UserSchema)) as any
 export default User
