@@ -2,14 +2,14 @@
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
 import Post from '@/lib/models/Post'
-import { getToken } from 'next-auth/jwt'
+import { auth } from '@/auth'
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const session = await auth()
+    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const userId = (session.user as any).id
     const { id } = await params
-    const userId = token.userId as string
     await connectDB()
     const post = await Post.findById(id)
     if (!post) return NextResponse.json({ error: 'Not found' }, { status: 404 })

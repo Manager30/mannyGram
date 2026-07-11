@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,7 +62,7 @@ const handlePublish = async () => {
     if (!uploadRes.ok) throw new Error(uploadData.error || 'Upload failed')
 
     // Step 2: Create story with the real Cloudinary URL
-    const res = await fetch('/api/stories/create', {
+    const res = await fetch('/api/stories/create', { credentials: 'include',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

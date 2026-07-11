@@ -1,14 +1,14 @@
 ﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
-import { getToken } from 'next-auth/jwt'
 import User from '@/lib/models/User'
+import { auth } from '@/auth'
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const session = await auth()
+    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const currentUserId = (session.user as any).id
     const { id } = await params
-    const currentUserId = token.userId as string
     await connectDB()
     const mongoose = await import('mongoose')
     const db = mongoose.default.connection.db!

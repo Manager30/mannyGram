@@ -7,7 +7,7 @@ import { getAuthUser } from '@/lib/auth'
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const userId = await getAuthUser()
@@ -15,7 +15,7 @@ export async function POST(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id } = params
+    const { id } = await params
     const { content } = await request.json()
     if (!content?.trim()) {
       return NextResponse.json({ error: 'Comment content is required' }, { status: 400 })

@@ -14,6 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { formatDistanceToNow } from 'date-fns'
 import { CallButtons } from '@/components/calling/CallButtons'
 import { useSocket } from '@/context/SocketContext'
+import { useRealTimeMessages } from '@/hooks/useRealTimeMessages'
 
 function HeartBurst({ show }: { show: boolean }) {
   return (
@@ -58,6 +59,40 @@ export default function MessagesPage() {
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   const currentUserId = (session?.user as any)?.id || (session?.user as any)?._id
+
+  // Generate conversation ID from two user IDs
+  const conversationId = selectedUserId && currentUserId
+    ? [currentUserId, selectedUserId].sort().join('-')
+    : null
+
+  // Real-time message subscription via Pusher
+  useRealTimeMessages({
+    conversationId: conversationId || '',
+    userId: currentUserId || '',
+    onNewMessage: (message) => {
+      setMessages(prev => {
+        const exists = prev.some(m => m._id === message._id)
+        if (!exists) {
+          setTimeout(scrollToBottom, 50)
+          return [...prev, message]
+        }
+        return prev
+      })
+      loadConversations()
+    },
+    onMessageUpdated: (message) => {
+      setMessages(prev =>
+        prev.map(m => m._id === message._id ? message : m)
+      )
+    },
+    onMessageDeleted: (messageId) => {
+      setMessages(prev => prev.filter(m => m._id !== messageId))
+    },
+    onConversationUpdated: (conversation) => {
+      loadConversations()
+    },
+    enabled: !!(conversationId && currentUserId),
+  })
 
   const scrollToBottom = useCallback(() => {
     if (scrollRef.current) {
@@ -234,7 +269,11 @@ export default function MessagesPage() {
       const res = await fetch('/api/messages/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipient: selectedUserId, content: text })
+        body: JSON.stringify({ 
+          recipientId: selectedUserId, 
+          content: text,
+          conversationId: conversationId 
+        })
       })
 
       const data = await res.json()
@@ -402,21 +441,21 @@ export default function MessagesPage() {
                   className="flex items-center gap-3 hover:opacity-70 transition"
                 >
                   <img 
-                    src={selectedUser.avatar || '/default-avatar.png'} 
+                    src={selectedUser?.avatar || '/default-avatar.png'} 
                     className="w-9 h-9 rounded-full object-cover" 
-                    alt={selectedUser.name} 
+                    alt={selectedUser?.name} 
                   />
                   <div className="text-left">
-                    <p className="font-semibold text-sm leading-tight">{selectedUser.name}</p>
-                    <p className="text-[11px] text-gray-500">@{selectedUser.username}</p>
+                    <p className="font-semibold text-sm leading-tight">{selectedUser?.name}</p>
+                    <p className="text-[11px] text-gray-500">@{selectedUser?.username}</p>
                   </div>
                 </button>
               </div>
               <div className="flex items-center gap-1">
                 <CallButtons 
                   userId={selectedUser._id} 
-                  userName={selectedUser.name} 
-                  userAvatar={selectedUser.avatar} 
+                  userName={selectedUser?.name} 
+                  userAvatar={selectedUser?.avatar} 
                 />
                 <button className="p-2 hover:bg-white/5 rounded-full transition text-gray-400 hover:text-white" aria-label="Info">
                   <Info size={20} />
@@ -428,12 +467,12 @@ export default function MessagesPage() {
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-1 scroll-smooth">
               <div className="flex flex-col items-center py-8 gap-2">
                 <img 
-                  src={selectedUser.avatar || '/default-avatar.png'} 
+                  src={selectedUser?.avatar || '/default-avatar.png'} 
                   className="w-20 h-20 rounded-full object-cover border-2 border-white/10" 
-                  alt={selectedUser.name} 
+                  alt={selectedUser?.name} 
                 />
-                <p className="font-bold text-lg">{selectedUser.name}</p>
-                <p className="text-sm text-gray-500">@{selectedUser.username} · Mannygram</p>
+                <p className="font-bold text-lg">{selectedUser?.name}</p>
+                <p className="text-sm text-gray-500">@{selectedUser?.username} · Mannygram</p>
                 <button 
                   onClick={() => router.push(`/profile/${selectedUser._id}`)} 
                   className="mt-1 px-4 py-1.5 bg-white/[0.06] hover:bg-white/10 rounded-lg text-sm font-semibold transition"
@@ -467,7 +506,7 @@ export default function MessagesPage() {
                   >
                     {!isMe && isFirst && (
                       <img 
-                        src={selectedUser.avatar || '/default-avatar.png'} 
+                        src={selectedUser?.avatar || '/default-avatar.png'} 
                         className="w-6 h-6 rounded-full object-cover self-end mr-2 mb-0.5 shrink-0" 
                         alt="" 
                       />
@@ -519,7 +558,7 @@ export default function MessagesPage() {
                   className="flex justify-start mt-2"
                 >
                   <img 
-                    src={selectedUser.avatar || '/default-avatar.png'} 
+                    src={selectedUser?.avatar || '/default-avatar.png'} 
                     className="w-6 h-6 rounded-full object-cover self-end mr-2 mb-0.5 shrink-0" 
                     alt="" 
                   />

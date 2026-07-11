@@ -1,16 +1,23 @@
 ﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
-import { getToken } from 'next-auth/jwt'
+import { auth } from '@/auth'
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   try {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
     await connectDB()
-    const query = token?.userId ? { _id: { $ne: token.userId } } : {}
-    const users = await User.find(query).select('name username avatar isVerified bio').limit(10).lean()
-    return NextResponse.json({ users })
-  } catch {
+    const session = await auth()
+    const currentUserId = (session?.user as any)?.id
+    const query: any = { name: { $exists: true }, username: { $exists: true } }
+    if (currentUserId) query._id = { $ne: currentUserId }
+    const users = await User.find(query)
+      .select('name username avatar isVerified bio followers following')
+      .limit(20)
+      .lean()
+    const filtered = users.filter((u: any) => u.name && u.username)
+    return NextResponse.json({ users: filtered })
+  } catch (error) {
+    console.error('Users error:', error)
     return NextResponse.json({ users: [] })
   }
 }

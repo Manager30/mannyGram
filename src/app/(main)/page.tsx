@@ -77,7 +77,7 @@ export default function HomePage() {
         return
       }
       const data = await res.json()
-      setPosts(data?.posts || [])
+      setPosts((data?.posts || []).filter((p: any) => p?.author != null))
     } catch (error) {
       console.error('Failed to load posts:', error)
       setPosts([])
@@ -553,17 +553,17 @@ export default function HomePage() {
                 <PostCard
                   key={post._id}
                   id={post._id}
-                  author={post.author.name}
-                  handle={post.author.username}
+                  author={post?.author?.name}
+                  handle={post?.author?.username}
                   content={post.content}
                   timestamp={post.createdAt}
                   image={post.image}
                   images={post.images}
-                  avatar={post.author.avatar}
+                  avatar={post?.author?.avatar}
                   likes={post.likes?.length || 0}
                   comments={post.comments?.length || 0}
                   reposts={0}
-                  verified={post.author.isVerified}
+                  verified={post?.author?.isVerified}
                   isLiked={post.likes?.includes(user.id)}
                   quotedPost={post.quotedPost}
                   onLikeToggle={handlePostCardLikeToggle}

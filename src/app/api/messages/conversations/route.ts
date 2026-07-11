@@ -1,13 +1,13 @@
 ﻿import { NextRequest, NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import User from '@/lib/models/User'
-import { getToken } from 'next-auth/jwt'
+import { auth } from '@/auth'
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   try {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token' })
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    const currentUserId = token.userId as string
+    const session = await auth()
+    if (!session?.user) return NextResponse.json({ conversations: [] })
+    const currentUserId = (session.user as any).id
     await connectDB()
     const mongoose = await import('mongoose')
     const db = mongoose.default.connection.db!
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       if (!seen.has(otherId)) {
         seen.add(otherId)
         const other = await User.findById(otherId).select('name username avatar').lean()
-        if (other) conversations.push({ user: other, lastMessage: msg })
+        if (other && (other as any).name) conversations.push({ user: other, lastMessage: msg })
       }
     }
     return NextResponse.json({ conversations })

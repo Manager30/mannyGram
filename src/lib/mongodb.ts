@@ -1,49 +1,35 @@
-import dotenv from 'dotenv'
-import mongoose from 'mongoose'
+﻿import mongoose from 'mongoose'
 
-dotenv.config({ path: '.env.local' })
+const MONGODB_URI = process.env.MONGODB_URI!
+if (!MONGODB_URI) throw new Error('MONGODB_URI not defined')
 
-const MONGODB_URI = process.env.MONGODB_URI || ''
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const g = global as any
+if (!g._mongoose) g._mongoose = { conn: null, promise: null }
 
-if (!MONGODB_URI) {
-  console.warn('MONGODB_URI is not defined. Database will not connect until configured.')
+export default async function connectDB() {
+  if (g._mongoose.conn) return g._mongoose.conn
+  if (!g._mongoose.promise) {
+    g._mongoose.promise = mongoose.connect(MONGODB_URI)
+  }
+  g._mongoose.conn = await g._mongoose.promise
+
+  // Register ALL models immediately to prevent MissingSchemaError
+  if (!mongoose.models.User) {
+    const { default: User } = await import('./models/User')
+  }
+  if (!mongoose.models.Post) {
+    const { default: Post } = await import('./models/Post')
+  }
+  if (!mongoose.models.Story) {
+    const { default: Story } = await import('./models/Story')
+  }
+  if (!mongoose.models.Message) {
+    try { const { default: Message } = await import('./models/Message') } catch {}
+  }
+  if (!mongoose.models.Notification) {
+    try { const { default: Notification } = await import('./models/Notification') } catch {}
+  }
+
+  return g._mongoose.conn
 }
-
-let cached = (global as any).mongoose
-
-if (!cached) {
-  cached = (global as any).mongoose = { conn: null, promise: null }
-}
-
-async function connectDB() {
-  if (!MONGODB_URI) {
-    throw new Error('MONGODB_URI is not configured')
-  }
-
-  if (cached.conn) {
-    return cached.conn
-  }
-
-  if (!cached.promise) {
-    const opts = {
-      bufferCommands: false,
-      serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 10000,
-    }
-
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongoose) => {
-      return mongoose
-    })
-  }
-
-  try {
-    cached.conn = await cached.promise
-  } catch (e) {
-    cached.promise = null
-    throw e
-  }
-
-  return cached.conn
-}
-
-export default connectDB

@@ -1,15 +1,16 @@
-﻿import { NextResponse } from 'next/server'
+﻿import User from '@/lib/models/User'
+import { NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import Post from '@/lib/models/Post'
 import { getAuthUser } from '@/lib/auth'
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     await connectDB()
-    const { id } = params
+    const { id } = await params
 
     const post = await Post.findOne({ _id: id })
       .populate('author', 'name username avatar isVerified')
@@ -28,7 +29,7 @@ export async function GET(
 
 export async function PUT(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const userId = await getAuthUser()
@@ -36,7 +37,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id } = params
+    const { id } = await params
     const { content } = await request.json()
     if (!content?.trim()) {
       return NextResponse.json({ error: 'Content is required' }, { status: 400 })
@@ -63,7 +64,7 @@ export async function PUT(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const userId = await getAuthUser()
@@ -71,7 +72,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id } = params
+    const { id } = await params
     await connectDB()
     const post = await Post.findOne({ _id: id })
     if (!post) {

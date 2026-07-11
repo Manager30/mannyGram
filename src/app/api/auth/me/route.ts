@@ -5,7 +5,7 @@ import User from '@/lib/models/User'
 
 export async function GET(req: NextRequest) {
   try {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: process.env.NODE_ENV === 'production' ? '__Secure-authjs.session-token' : 'authjs.session-token' })
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     await connectDB()
     const user = await User.findById(token.userId).select('-password')

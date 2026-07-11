@@ -1,4 +1,5 @@
-﻿import { NextResponse } from 'next/server'
+﻿import User from '@/lib/models/User'
+import { NextResponse } from 'next/server'
 import connectDB from '@/lib/mongodb'
 import Reel from '@/lib/models/Reel'
 import { getAuthUser } from '@/lib/auth'
