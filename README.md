@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MannyGram — Social Media Platform
 
-## Getting Started
+A full-stack social platform built with Next.js and TypeScript: authentication, feeds, stories, reels, real-time messaging and notifications, with anti-abuse hardening.
 
-First, run the development server:
+**Live:** https://manny-gram.vercel.app/
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Stack
+Next.js · TypeScript · React · NextAuth · MongoDB · Prisma · Pusher (real-time) · Cloudinary · Tailwind CSS
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Features
+- Email and Google OAuth sign-in (NextAuth), protected routes
+- Home feed, explore/discover, stories and reels
+- Real-time direct messaging and notifications (Pusher)
+- Profiles, followers/following, post creation with image upload (Cloudinary)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Security design
+- **Authentication:** NextAuth with OAuth providers; session secrets held only in environment variables
+- **Authorization:** protected routes and API checks so users can only act on their own content and conversations
+- **Anti-abuse hardening:** input validation on API routes, content moderation pipeline
+- **Secrets hygiene:** only `.env.example` with placeholder values is committed; real credentials are gitignored
+- Reviewed against OWASP Top 10 risks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Run locally
+npm install, copy .env.example to .env.local with your own MongoDB, OAuth, Pusher and Cloudinary credentials, then npm run dev.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Author
+Munirudeen Abdulrasak — Application Security Engineer & Full-Stack Developer
+Portfolio: https://cybmanager-portfolio.vercel.app · GitHub: https://github.com/Manager30
